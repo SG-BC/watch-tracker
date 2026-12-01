@@ -88,7 +88,7 @@ class MDBList(Provider):
 
     # ------------------------------------------------------------------ ratings
     def rating_supported(self, kind):
-        return kind in ('movie', 'episode')
+        return kind in ('movie', 'show', 'episode')
 
     def rate(self, ref, value, when=None):
         extra = {'rated_at': _stamp(when)} if when else {}
