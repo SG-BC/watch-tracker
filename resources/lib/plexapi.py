@@ -5,8 +5,10 @@
   auth.Account like every other service), never in settings or code.
 * X-Plex-Client-Identifier is "an opaque identifier unique to the client": a UUID made once per install
   (plex_client.json). Nothing is registered with Plex.
-* Each server has its own token and connections (GET clients.plex.tv/api/v2/resources). Local connections are tried
-  first, relay last ("bandwidth on relay connections is limited").
+* Each server has its own token and connections (GET clients.plex.tv/api/v2/resources). No test request is made:
+  the address tried first is the one that worked last time (plex_connections.json), else local, then remote, then
+  relay ("bandwidth on relay connections is limited"); the first real request moves on to the next address when
+  one does not answer.
 * Every server keeps its own watch state, ratings and history, so each chosen server is read and written by itself.
 * Reads are paged (X-Plex-Container-Start / -Size), paced, and back off; a server that keeps failing is skipped.
 Never logs addresses or tokens: log lines name the server and the path only (and go through redact anyway)."""
@@ -25,7 +27,7 @@ PAGE = 200                 # rows per page; halved (down to MIN_PAGE) when a pag
 MIN_PAGE = 25
 PACE = 0.5                 # seconds between two requests to the same server
 TIMEOUT = 20
-PROBE_TIMEOUT = 5
+TRY_TIMEOUT = 8             # an address never seen to answer, while another one is left to try
 KINDS = ('movie', 'show')  # library types we sync
 
 WARNING = ('Plex servers can be remote, relayed or shared, and each library is read separately. Syncing several '
@@ -210,7 +212,7 @@ class Server:
     def __init__(self, info):
         self.id, self.name, self.owned = info.get('id'), info.get('name') or 'Plex server', info.get('owned', False)
         self.token, self.connections = info.get('token'), info.get('connections') or []
-        self.uri, self.kind, self.ms = None, None, None
+        self.uri, self.kept, self._uris, self._proven, self._dead = None, None, [], False, False
         self._last = 0.0
 
     @staticmethod
@@ -218,23 +220,34 @@ class Server:
         return 0 if c.get('local') and not c.get('relay') else (2 if c.get('relay') else 1)
 
     def connect(self):
-        """Try the connections (local, then remote, then relay). -> True when one answers."""
-        for c in sorted(self.connections, key=self._rank):
-            t = time.time()
-            res = net.request('GET', c['uri'].rstrip('/') + '/identity', headers=headers(self.token), timeout=PROBE_TIMEOUT)
-            if res.ok:
-                self.uri = c['uri'].rstrip('/')
-                self.kind = ('local', 'remote', 'relay')[self._rank(c)]
-                self.ms = int((time.time() - t) * 1000)
-                return True
-        log.debug('plex {}: no connection answered'.format(self.name))
-        return False
+        """Choose the address to try first, without sending anything: the one that worked last time, else local, then
+        remote, then relay. -> False when the server lists no address. An address that does not answer shows on the first
+        real request, which moves on to the next one (see call)."""
+        uris = [c['uri'].rstrip('/') for c in sorted(self.connections, key=self._rank)]
+        kept = _load('plex_connections.json').get(self.id)
+        if kept in uris:
+            uris.remove(kept)
+            uris.insert(0, kept)
+        self.kept = kept if kept in uris else None
+        self._uris, self._proven, self._dead = uris, False, False
+        self.uri = uris[0] if uris else None
+        return bool(uris)
 
     def describe(self):
-        if not self.uri:
-            return '{} - {} - no answer'.format(self.name, 'owned' if self.owned else 'shared')
-        warn = ' (slow)' if self.kind == 'relay' or (self.ms or 0) > 1500 else ''
-        return '{} - {} - {} - {} ms{}'.format(self.name, 'owned' if self.owned else 'shared', self.kind, self.ms, warn)
+        return '{} - {}'.format(self.name, 'owned' if self.owned else 'shared')
+
+    def _remember(self):
+        saved = _load('plex_connections.json')
+        if self.id and saved.get(self.id) != self.uri:
+            saved[self.id] = self.uri
+            _store('plex_connections.json', saved)
+
+    def _send(self, method, path, params, headers_, timeout):
+        res = net.request(method, self.uri + path, params=params, headers=headers_, timeout=timeout)
+        if res.status == 429:                                   # asked too much: wait once, then try again
+            time.sleep(min(30, res.retry_after or 5))
+            res = net.request(method, self.uri + path, params=params, headers=headers_, timeout=timeout)
+        return res
 
     def _pace(self):
         wait = PACE - (time.time() - self._last)
@@ -245,14 +258,26 @@ class Server:
     def call(self, method, path, params=None, start=None, size=None):
         if not self.uri:
             raise ServerDown('{}: not connected'.format(self.name))
+        if self._dead:
+            raise ServerDown('{}: no answer'.format(self.name))
         h = headers(self.token)
         if start is not None:
             h['X-Plex-Container-Start'], h['X-Plex-Container-Size'] = str(start), str(size)
         self._pace()
-        res = net.request(method, self.uri + path, params=params, headers=h, timeout=TIMEOUT)
-        if res.status == 429:                                   # asked too much: wait once, then try again
-            time.sleep(min(30, res.retry_after or 5))
-            res = net.request(method, self.uri + path, params=params, headers=h, timeout=TIMEOUT)
+        while True:
+            left = self._uris[self._uris.index(self.uri) + 1:]
+            guess = bool(left) and not self._proven and self.uri != self.kept     # never seen to answer: do not wait long
+            res = self._send(method, path, params, h, TRY_TIMEOUT if guess else TIMEOUT)
+            if res.network_error and left and not self._proven:                  # no answer: the next address
+                log.debug('plex {}: no answer, trying another address'.format(self.name))
+                self.uri = left[0]
+                continue
+            break
+        if res.network_error:
+            self._dead = not self._proven                                        # every address tried: skip this server
+        elif not self._proven:
+            self._proven = True
+            self._remember()
         log.debug('plex {} {} {} -> {}'.format(self.name, method, path, 'network error' if res.network_error else res.status))
         return res
 
@@ -301,22 +326,21 @@ class Server:
 
 
 def connect_chosen(ui=None):
-    """-> ([(Server, [library, ...])], [(name, reason)]): the chosen servers that answer, and the skipped ones."""
+    """-> ([(Server, [library, ...])], [(name, reason)]): the chosen servers, and the ones skipped because they are no
+    longer in the account. Nothing is sent to a server here: one that does not answer shows on its first real request."""
     choice = chosen()['servers']
     known = {s['id']: s for s in (servers() or [])}
     if not known and choice:
         return [], [(c.get('name') or 'Plex', 'plex.tv did not answer') for c in choice]
     ready_, skipped = [], []
-    for n, c in enumerate(choice):
-        if ui is not None:
-            ui.update(2 + int(8 * n / max(1, len(choice))), 'Connecting to {}...'.format(c.get('name')))
+    for c in choice:
         info = known.get(c.get('id'))
         if info is None:
             skipped.append((c.get('name') or 'Plex', 'no longer in your Plex account'))
             continue
         server = Server(info)
         if not server.connect():
-            skipped.append((server.name, 'no answer'))
+            skipped.append((server.name, 'no address'))
             continue
         ready_.append((server, c['libraries']))
     return ready_, skipped

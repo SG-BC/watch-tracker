@@ -1,7 +1,7 @@
 """Settings button "Choose Plex servers and libraries...": pick the servers, then the movie / show libraries of each.
 
-Nothing is synced or edited on Plex until something is chosen. Every server line shows what matters to judge it
-(owned or shared, local / remote / relay, the answer time); the warning comes first. The choice is saved in the
+Nothing is synced or edited on Plex until something is chosen. Every server line says whether it is owned or
+shared; no server is contacted until it is picked, and the warning comes first. The choice is saved in the
 profile (plex_libraries.json: server id + library key, no tokens)."""
 import xbmcgui
 
@@ -18,18 +18,12 @@ def choose():
     progress.create('Plex', 'Finding your servers...')
     try:
         found = plexapi.servers()
-        if found is None:
-            progress.close()
-            dialog.ok('Plex', 'plex.tv did not answer. Check the connection and try again.')
-            return
-        servers = []
-        for n, info in enumerate(found):
-            progress.update(int(100 * n / max(1, len(found))), 'Checking {}...'.format(info['name']))
-            server = plexapi.Server(info)
-            server.connect()
-            servers.append(server)
     finally:
         progress.close()
+    if found is None:
+        dialog.ok('Plex', 'plex.tv did not answer. Check the connection and try again.')
+        return
+    servers = [plexapi.Server(info) for info in found]
     if not servers:
         dialog.ok('Plex', 'No Plex Media Server was found in your account.')
         return
@@ -41,8 +35,8 @@ def choose():
     choice = []
     for i in picked:
         server = servers[i]
-        if not server.uri:
-            ui.notify('{}: no answer, skipped'.format(server.name), error=True)
+        if not server.connect():
+            ui.notify('{}: no address listed, skipped'.format(server.name), error=True)
             continue
         try:
             sections = server.sections()
