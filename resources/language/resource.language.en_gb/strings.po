@@ -12,7 +12,7 @@ msgid "Enable"
 msgstr ""
 
 msgctxt "#30104"
-msgid "Log in (PIN code)"
+msgid "Log in"
 msgstr ""
 
 msgctxt "#30105"

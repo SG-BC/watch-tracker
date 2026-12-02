@@ -1,11 +1,12 @@
-"""Settings-button flows: login with a PIN code shown on screen (works with a remote), and logout."""
+"""Settings-button flows: login with a code shown on screen, plus a QR code of the page when it can be shown
+(works with a remote), and logout."""
 import time
 
 import xbmc
 import xbmcaddon
 import xbmcgui
 
-from . import auth, cfg, log, net, providers, status, ui
+from . import auth, cfg, log, net, providers, qrwindow, status, ui
 
 POLL_LIMIT_SECONDS = 600     # give up earlier than the code lifetime
 
@@ -20,6 +21,16 @@ def _set_enabled(name, value):
 def _label(name):
     provider = providers.get(name)
     return provider.label if provider else 'Plex'
+
+
+def _waiting(title, message, page, code, qr_url=None):
+    """The 'waiting for approval' dialog: a window with a QR code of the page when one can be shown, else the text dialog."""
+    window = qrwindow.waiting(title, page, code, qr_url or None)
+    if window is not None:
+        return window
+    dialog = xbmcgui.DialogProgress()
+    dialog.create(title, message)
+    return dialog
 
 
 def fetch_username(name):
@@ -44,8 +55,14 @@ def login_with_token(name):
     """AniList: open the authorize page, copy the token it shows, paste it here."""
     label = providers.get(name).label
     account = auth.get(name)
-    xbmcgui.Dialog().ok(label + ' login', 'On your phone or computer open:\n[B]{}[/B]\nlog in and approve. The page then '
-                                         'shows a long code: copy it and paste it on the next screen.'.format(account.authorize_url()))
+    url = account.authorize_url()
+    go = qrwindow.paste_page(label + ' login', url, 'I have the code: paste it')
+    if go is None:                                                  # no window possible: the plain text dialog
+        xbmcgui.Dialog().ok(label + ' login', 'On your phone or computer open:\n[B]{}[/B]\nlog in and approve. The page then '
+                                             'shows a long code: copy it and paste it on the next screen.'.format(url))
+    elif not go:
+        ui.notify('{} login cancelled'.format(label))
+        return
     token = (xbmcgui.Dialog().input(label + ' - paste the code') or '').strip()
     if not token:
         ui.notify('{} login cancelled'.format(label))
@@ -74,8 +91,7 @@ def login_plex():
     deadline = time.time() + total
     message = ('On your phone or computer open:\n[B]{}[/B]\nand enter the code:\n[B]{}[/B]\n\n'
                'Waiting for approval...').format(plexapi.LINK_PAGE, pin['code'])
-    dialog = xbmcgui.DialogProgress()
-    dialog.create('Plex login', message)
+    dialog = _waiting('Plex login', message, plexapi.LINK_PAGE, pin['code'])
     monitor = xbmc.Monitor()
     result = 'timeout'
     try:
@@ -119,8 +135,8 @@ def login(name):
     interval = max(5, session['interval'])
     message = ('On your phone or computer open:\n[B]{}[/B]\nand enter the code:\n[B]{}[/B]\n\n'
                'Waiting for approval...').format(session['verification_uri'], session['user_code'])
-    dialog = xbmcgui.DialogProgress()
-    dialog.create(label + ' login', message)
+    dialog = _waiting(label + ' login', message, session['verification_uri'], session['user_code'],
+                      session['verification_uri_complete'])
     monitor = xbmc.Monitor()
     result = 'pending'
     try:
