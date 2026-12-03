@@ -13,7 +13,8 @@ WATCH, UNWATCH, RATE, UNRATE = 'Mark as Watched', 'Mark as Unwatched', 'Rate...'
 
 
 def _targets(check=None):
-    return [p for p in providers.ALL if p.enabled() and (check is None or check(p))]
+    """The enabled services; ratings-only ones (TMDB) only when `check` picks them (a rating check)."""
+    return [p for p in providers.ALL if p.enabled() and (check is not None or not p.ratings_only) and (check is None or check(p))]
 
 
 def _send(targets, method, payload):

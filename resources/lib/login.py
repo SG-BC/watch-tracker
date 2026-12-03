@@ -23,9 +23,9 @@ def _label(name):
     return provider.label if provider else 'Plex'
 
 
-def _waiting(title, message, page, code, qr_url=None):
+def _waiting(title, message, page, code, qr_url=None, note=None):
     """The 'waiting for approval' dialog: a window with a QR code of the page when one can be shown, else the text dialog."""
-    window = qrwindow.waiting(title, page, code, qr_url or None)
+    window = qrwindow.waiting(title, page, code, qr_url or None, note=note)
     if window is not None:
         return window
     dialog = xbmcgui.DialogProgress()
@@ -117,9 +117,124 @@ def login_plex():
         xbmcgui.Dialog().ok('Plex login', 'The login did not complete ({}). Please try again.'.format(result))
 
 
+def _type_tmdb_token():
+    """No home-network address for the pairing page: type or paste the app token with the keyboard. -> True when saved."""
+    from . import tmdbapi
+    token = ''.join(xbmcgui.Dialog().input('TMDB API Read Access Token (themoviedb.org > Settings > API)').split())
+    if not token:
+        return False
+    verdict = tmdbapi.check_token(token)
+    if verdict is None:
+        xbmcgui.Dialog().ok('TMDB', 'Could not reach TMDB to check the token. Please try again.')
+        return False
+    if not verdict:
+        xbmcgui.Dialog().ok('TMDB', 'TMDB did not accept this token. Make sure you copied the long API Read Access Token, not the API Key.')
+        return False
+    tmdbapi.save_app_token(token)
+    ui.notify('TMDB: token saved')
+    return True
+
+
+def pair_tmdb_token():
+    """Get the user's own TMDB app token from their phone (a small page on the home network; a QR code and a code on the
+    screen), or typed in when the device has no home-network address. -> True when it is saved."""
+    from . import tmdbapi, tmdbpair
+    pairing = tmdbpair.Pairing(verify=tmdbapi.check_token, save=tmdbapi.save_app_token)
+    try:
+        pairing.start()
+    except tmdbpair.PairingError as e:
+        log.debug('tmdb pairing page not available: {}'.format(e))
+        return _type_tmdb_token()
+    message = ('On your phone, open:\n[B]{}[/B]\nEnter the code [B]{}[/B] and paste your TMDB API Read Access Token.\n\n'
+               'Your phone must use the same Wi-Fi as this device. Waiting...').format(pairing.url, pairing.code)
+    note = ('Scan the QR code (same Wi-Fi as this device) and paste your TMDB API Read Access Token. No token yet? Create a '
+            'free developer app at themoviedb.org > Settings > API. Press Back to cancel.')
+    dialog = _waiting('TMDB token', message, pairing.url, pairing.code, qr_url='{}/?c={}'.format(pairing.url, pairing.code),
+                      note=note)
+    monitor = xbmc.Monitor()
+    try:
+        deadline = time.time() + tmdbpair.LIFETIME
+        while time.time() < deadline and not pairing.done.is_set():
+            if monitor.waitForAbort(1) or dialog.iscanceled():
+                break
+    finally:
+        dialog.close()
+        pairing.close()
+    if pairing.result == 'ok':
+        ui.notify('TMDB: token saved')
+        return True
+    if pairing.result == 'locked':
+        xbmcgui.Dialog().ok('TMDB', 'Too many wrong codes. Please start the login again.')
+    return False
+
+
+def forget_tmdb_token():
+    """Settings button: remove the TMDB app token from this device (the TMDB login itself is kept until logout)."""
+    from . import tmdbapi
+    if not tmdbapi.configured():
+        ui.notify('TMDB: no token saved')
+        return
+    if xbmcgui.Dialog().yesno('TMDB', 'Remove your TMDB token from this device? To log in again you will need to send it '
+                                      'again from your phone.'):
+        tmdbapi.forget_app_token()
+        ui.notify('TMDB: token removed')
+
+
+def login_tmdb():
+    """TMDB: the user's own app token first (sent from a phone), then the approval of a request token on themoviedb.org."""
+    from . import tmdbapi
+    if not tmdbapi.configured():
+        if not xbmcgui.Dialog().yesno('TMDB login', 'To rate on TMDB you need your own free developer app. Create one at '
+                                      'themoviedb.org (Settings > API) and have its API Read Access Token ready.\n\nNext you '
+                                      'send that token from your phone. Then a second QR code logs you in to your TMDB account.',
+                                      nolabel='Cancel', yeslabel='Continue'):
+            return
+        if not pair_tmdb_token():
+            return
+    try:
+        session = tmdbapi.start_login()
+    except auth.LoginError as e:
+        log.warning(str(e))
+        xbmcgui.Dialog().ok('TMDB login', 'Could not start the login.\n\n{}'.format(e))
+        return
+    total = min(session['expires_in'], POLL_LIMIT_SECONDS)
+    deadline = time.time() + total
+    message = ('On your phone or computer open this address, log in to TMDB if asked and approve:\n[B]{}[/B]\n\n'
+               'Waiting for approval...').format(session['page'])
+    note = 'Scan the QR code with your phone and approve the login on TMDB. Press Back to cancel.'
+    dialog = _waiting('TMDB login', message, tmdbapi.APPROVE_SHORT, None, qr_url=session['page'], note=note)
+    monitor = xbmc.Monitor()
+    result = 'timeout'
+    try:
+        while time.time() < deadline:
+            if monitor.waitForAbort(3) or dialog.iscanceled():
+                result = 'cancelled'
+                break
+            result = tmdbapi.poll_login(session)
+            if result != 'pending':
+                break
+            dialog.update(int(100 * (1 - (deadline - time.time()) / total)), message)
+        else:
+            result = 'timeout'
+    finally:
+        dialog.close()
+    if result == 'ok':
+        _set_enabled('tmdb', True)
+        status.set_status('tmdb', True)
+        fetch_username('tmdb')
+        ui.notify('TMDB: logged in')
+    elif result == 'cancelled':
+        ui.notify('TMDB login cancelled')
+    else:
+        log.debug('tmdb login ended: {}'.format(result))
+        xbmcgui.Dialog().ok('TMDB login', 'The login did not finish. Please try again.')
+
+
 def login(name):
     if name == 'plex':
         return login_plex()
+    if name == 'tmdb':
+        return login_tmdb()
     if auth.ENDPOINTS[name].get('token_paste'):
         return login_with_token(name)
     label = providers.get(name).label
@@ -178,6 +293,9 @@ def logout(name):
         ui.notify('{}: not logged in'.format(label))
         return
     if xbmcgui.Dialog().yesno(label, 'Log out of {} on this device?'.format(label)):
+        if name == 'tmdb':
+            from . import tmdbapi
+            tmdbapi.revoke()                           # ends the sessions on TMDB too (best effort)
         account.logout()
         if name != 'plex':                             # Plex has no on/off switch: it is used when logged in
             _set_enabled(name, False)

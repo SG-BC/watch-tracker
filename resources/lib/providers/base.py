@@ -11,6 +11,7 @@ class Provider:
     searches_by_title = False       # can look up ids from title (+ year); used before anything else
     title_only_fallback = False     # can match by title alone when the item has no ids and no year
     batch_size = 1000               # events per sync call (slow services use less, so a sync stays cancellable)
+    ratings_only = False            # takes ratings only (TMDB): offered the rating prompt, never scrobbled to or marked watched
 
     # ------------------------------------------------------------------ account
     @property

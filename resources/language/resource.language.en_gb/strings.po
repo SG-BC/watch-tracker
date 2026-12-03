@@ -286,3 +286,15 @@ msgstr ""
 msgctxt "#30260"
 msgid "Log in with the code shown on screen at plex.tv/link. Plex is never scrobbled to; it is used by the sync and by \"Edit recent items\"."
 msgstr ""
+
+msgctxt "#30261"
+msgid "TMDB"
+msgstr ""
+
+msgctxt "#30262"
+msgid "To rate on TMDB you need your own free developer app (themoviedb.org > Settings > API). Choose Log in, scan the QR code with your phone to send its API Read Access Token, then scan the second QR code to log in to your TMDB account. This add-on uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB."
+msgstr ""
+
+msgctxt "#30263"
+msgid "Remove my TMDB token"
+msgstr ""

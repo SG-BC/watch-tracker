@@ -15,6 +15,7 @@ PREFIX = 'qr_'
 WAIT_NOTE = 'Waiting for approval... Press Back to cancel.'
 TOKEN_NOTE = 'Log in and approve. The page then shows a long code: copy it, then choose the button below.'
 LONG_ADDRESS = 60            # longer addresses go in a text box that wraps
+ADDRESS_CHARS = 80           # about how many characters of the address fit on one row of that box
 
 
 def _back_actions():
@@ -81,11 +82,14 @@ def _make(title, page_url, qr_url, note, code=None, button_text=None):
 
     win = QrWindow()
     w, h = win.getWidth(), win.getHeight()
-    q, gap, line = int(h * 0.44), int(h * 0.02), int(h * 0.055)
+    gap, line, small = int(h * 0.02), int(h * 0.055), int(h * 0.04)
     long_address = len(page_url) > LONG_ADDRESS
-    address_h = line * 2 if long_address else line
-    parts = [line, q, address_h] + ([line] if code else []) + [line * 2] + ([line + gap] if button_text else [])
-    total = sum(parts) + gap * len(parts)
+    rows = min(5, -(-len(page_url) // ADDRESS_CHARS)) if long_address else 1
+    address_h = small * rows if long_address else line
+    below = [address_h] + ([line] if code else []) + [line * 2] + ([line + gap] if button_text else [])
+    fixed = line + sum(below) + gap * (len(below) + 1)
+    q = max(int(h * 0.28), min(int(h * 0.5), int(h * 0.92) - fixed))   # the picture takes what the text leaves
+    total = fixed + q
     top = max(gap, (h - total) // 2)
     pw = int(w * 0.74)
     px = (w - pw) // 2
@@ -94,7 +98,7 @@ def _make(title, page_url, qr_url, note, code=None, button_text=None):
     def label(y, height, text, color=WHITE):
         win.addControl(xbmcgui.ControlLabel(px, y, pw, height, text, textColor=color, alignment=center))
 
-    win.addControl(xbmcgui.ControlImage(px, top - 2 * gap, pw, total + 4 * gap, pics['panel']))
+    win.addControl(xbmcgui.ControlImage(px, max(0, top - 2 * gap), pw, total + 4 * gap, pics['panel']))
     y = top
     label(y, line, '[B]{}[/B]'.format(title))
     y += line + gap
@@ -110,7 +114,9 @@ def _make(title, page_url, qr_url, note, code=None, button_text=None):
     if code:
         label(y, line, 'Enter this code if asked: [B]{}[/B]'.format(code))
         y += line + gap
-    label(y, line * 2, note, MUTED)
+    note_box = xbmcgui.ControlTextBox(px + gap * 2, y, pw - gap * 4, line * 2, textColor=MUTED)
+    win.addControl(note_box)
+    note_box.setText(note)                                    # a text box wraps; a label would cut a long note
     y += line * 2 + gap
     if button_text:
         bw = int(pw * 0.6)
@@ -132,14 +138,14 @@ def _discard(win):
     _remove_pictures()
 
 
-def waiting(title, page_url, code, qr_url=None):
+def waiting(title, page_url, code, qr_url=None, note=None):
     """The 'waiting for approval' window, already shown -> an object with iscanceled / update / close, or None.
 
     page_url is printed under the picture; the picture holds qr_url (the address with the code in it, when the service
-    gives one) or else page_url."""
+    gives one) or else page_url. `note` replaces the line under the code."""
     win = None
     try:
-        win = _make(title, page_url, qr_url or page_url, WAIT_NOTE, code=code)
+        win = _make(title, page_url, qr_url or page_url, note or WAIT_NOTE, code=code)
         win.show()
         return win
     except Exception as e:

@@ -133,6 +133,38 @@
                     <control type="button" format="action"><close>true</close></control>
                 </setting>
             </group>
+            <group id="16" label="30261">
+                <setting id="tmdb_status" type="string" label="30100">
+                    <level>0</level>
+                    <default>Disconnected</default>
+                    <constraints><allowempty>true</allowempty></constraints>
+                    <dependencies><dependency type="enable"><condition on="property" name="InfoBool">System.AlwaysFalse</condition></dependency></dependencies>
+                    <control type="edit" format="string"><heading>30100</heading></control>
+                </setting>
+                <setting id="tmdb_enabled" type="boolean" label="30102">
+                    <level>0</level>
+                    <default>false</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="tmdb_login" type="action" label="30104" help="30262">
+                    <level>0</level>
+                    <data>RunScript(service.watch.tracker,login,tmdb)</data>
+                    <constraints><allowempty>true</allowempty></constraints>
+                    <control type="button" format="action"><close>true</close></control>
+                </setting>
+                <setting id="tmdb_logout" type="action" label="30105">
+                    <level>0</level>
+                    <data>RunScript(service.watch.tracker,logout,tmdb)</data>
+                    <constraints><allowempty>true</allowempty></constraints>
+                    <control type="button" format="action"><close>true</close></control>
+                </setting>
+                <setting id="tmdb_forget" type="action" label="30263">
+                    <level>0</level>
+                    <data>RunScript(service.watch.tracker,tmdb_forget)</data>
+                    <constraints><allowempty>true</allowempty></constraints>
+                    <control type="button" format="action"><close>true</close></control>
+                </setting>
+            </group>
         </category>
         <category id="general" label="30205">
             <group id="3" label="30219">

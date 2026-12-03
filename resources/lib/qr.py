@@ -1,17 +1,19 @@
-"""QR code encoder (byte mode, error correction level L, versions 1-10) and tiny PNG writers. No dependencies.
+"""QR code encoder (byte mode, error correction level L, versions 1-20) and tiny PNG writers. No dependencies.
 
 Used to show the login page of a service as a QR code. Follows ISO/IEC 18004: function patterns, Reed-Solomon blocks
 interleaved, zig-zag placement, the mask with the lowest penalty. Level L keeps the modules as large as possible, which
-matters when a phone scans a TV. Up to 271 bytes of text (a login address is about 30-130 bytes)."""
+matters when a phone scans a TV. Up to 858 bytes of text (a login address is 30-130 bytes; TMDB's approval link about 330)."""
 import struct
 import zlib
 
-MAX_VERSION = 10
+MAX_VERSION = 20
 # version -> data codewords at level L
-_DATA = {1: 19, 2: 34, 3: 55, 4: 80, 5: 108, 6: 136, 7: 156, 8: 194, 9: 232, 10: 274}
+_DATA = {1: 19, 2: 34, 3: 55, 4: 80, 5: 108, 6: 136, 7: 156, 8: 194, 9: 232, 10: 274, 11: 324, 12: 370, 13: 428,
+         14: 461, 15: 523, 16: 589, 17: 647, 18: 721, 19: 795, 20: 861}
 # version -> (error correction codewords per block, number of blocks) at level L
 _ECC = {1: (7, 1), 2: (10, 1), 3: (15, 1), 4: (20, 1), 5: (26, 1), 6: (18, 2), 7: (20, 2), 8: (24, 2), 9: (30, 2),
-        10: (18, 4)}
+        10: (18, 4), 11: (20, 4), 12: (24, 4), 13: (26, 4), 14: (30, 4), 15: (22, 6), 16: (24, 6), 17: (28, 6),
+        18: (30, 6), 19: (28, 7), 20: (28, 8)}
 
 # ------------------------------------------------------------------------------ Reed-Solomon, GF(256), x^8+x^4+x^3+x^2+1
 _EXP, _LOG = [0] * 512, [0] * 256

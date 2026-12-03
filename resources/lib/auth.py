@@ -47,6 +47,13 @@ ENDPOINTS = {
         'base': 'https://plex.tv', 'plex_pin': True, 'revoke': None, 'scope': '', 'write_scope': None,
         'refresh_margin': 0,
     },
+    'tmdb': {
+        # ratings only. Login: a request token approved on themoviedb.org (QR code) gives the user's access token, which is turned
+        # into a v3 session for writing ratings; the flow and every call are in tmdbapi.py. The add-on's own token travels on
+        # every call. No refresh: the user token lasts until logout.
+        'base': 'https://api.themoviedb.org', 'tmdb_qr': True, 'revoke': None, 'scope': '', 'write_scope': None,
+        'refresh_margin': 0,
+    },
 }
 
 

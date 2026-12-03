@@ -40,6 +40,7 @@ class Session:
         self.info = info
         self.ref = None
         self.providers = []        # names of the services this playback is reported to
+        self.rate_only = []        # ratings-only services (TMDB): offered the rating prompt, never scrobbled to
         self.last_time = 0.0
         self.total_time = 0.0
         self.armed = False
@@ -540,16 +541,18 @@ class PlayerMonitor(xbmc.Player):
             self._update_times(session)
         progress = session.progress()
         for p in providers.enabled():
-            if p.accepts(session.ref):
+            if not p.accepts(session.ref):
+                log.debug('{}: cannot identify this item with what is known -> skipped'.format(p.label))
+            elif p.ratings_only:
+                session.rate_only.append(p.name)
+            else:
                 session.providers.append(p.name)
                 self._workers[p.name].queue.put(('start', session, progress))
-            else:
-                log.debug('{}: cannot identify this item with what is known -> skipped'.format(p.label))
 
     def _do_stop(self, session, progress):
         if session.ref is not None:
             recent.record(session.ref, session.stop_ts or time.time(), progress)      # for the manual editor
-        if session.ref is None or not session.providers:
+        if session.ref is None or not (session.providers or session.rate_only):
             return
         for name in session.providers:
             self._workers[name].queue.put(('stop', session, progress))
@@ -634,7 +637,7 @@ class PlayerMonitor(xbmc.Player):
             return
         if progress < cfg.get_int('rate_min_percent', 80):
             return
-        targets = [providers.get(n) for n in session.providers if providers.get(n).rating_supported(kind)]
+        targets = [providers.get(n) for n in session.providers + session.rate_only if providers.get(n).rating_supported(kind)]
         if not targets:
             return
         threading.Thread(target=self._rating_thread, args=(session, targets), name='tracker-rate',

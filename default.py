@@ -93,6 +93,9 @@ def main():
     elif action == 'logout':
         from resources.lib import login
         login.logout(service)
+    elif action == 'tmdb_forget':
+        from resources.lib import login
+        login.forget_tmdb_token()
     elif action == 'sync_run':
         _run_sync(False)
     elif action == 'sync_preview':
