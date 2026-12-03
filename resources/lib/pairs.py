@@ -1,11 +1,17 @@
-"""Sync between any two of Kodi, MDBList, Simkl, WeTrakr and AniList (the "From" and "To" lists in the settings).
+"""Sync between any two of Kodi, MDBList, Simkl, WeTrakr, AniList, Plex and TMDB (the "From" and "To" lists in the settings).
 
 Every pair is one-way and add-only. A pair is a function in sync.py / kodisync.py; adding a service means
 adding its name to NODES and its pairs to RUNNERS (readers and writers talk Simkl-shaped payloads)."""
-from . import kodisync, log, plexsync, sync
+from . import kodisync, log, plexsync, providers, sync
 
-NODES = ('kodi', 'mdblist', 'simkl', 'wetrakr', 'anilist', 'plex')
-LABELS = {'kodi': 'Kodi', 'mdblist': 'MDBList', 'simkl': 'Simkl', 'wetrakr': 'WeTrakr', 'anilist': 'AniList', 'plex': 'Plex'}
+NODES = ('kodi', 'mdblist', 'simkl', 'wetrakr', 'anilist', 'plex', 'tmdb')
+LABELS = {'kodi': 'Kodi', 'mdblist': 'MDBList', 'simkl': 'Simkl', 'wetrakr': 'WeTrakr', 'anilist': 'AniList', 'plex': 'Plex',
+          'tmdb': 'TMDB'}
+
+
+def _ratings_only(*names):
+    """True when one end of the pair keeps ratings only (TMDB): the summaries then count ratings only."""
+    return any(getattr(providers.get(n), 'ratings_only', False) for n in names)
 
 
 def _mdblist_simkl(ui, dry):
@@ -13,15 +19,17 @@ def _mdblist_simkl(ui, dry):
 
 
 def _kodi_to(name):
-    return lambda ui, dry: kodisync.summary_to(kodisync.to_service(ui, dry, name), dry, LABELS[name])
+    return lambda ui, dry: kodisync.summary_to(kodisync.to_service(ui, dry, name), dry, LABELS[name], _ratings_only(name))
 
 
 def _simkl_to(name):
-    return lambda ui, dry: kodisync.summary_to_service(kodisync.simkl_to_service(ui, dry, name), dry, 'Simkl', LABELS[name])
+    return lambda ui, dry: kodisync.summary_to_service(kodisync.simkl_to_service(ui, dry, name), dry, 'Simkl', LABELS[name],
+                                                       _ratings_only(name))
 
 
 def _mdblist_to(name):
-    return lambda ui, dry: kodisync.summary_to_service(kodisync.mdblist_to_service(ui, dry, name), dry, 'MDBList', LABELS[name])
+    return lambda ui, dry: kodisync.summary_to_service(kodisync.mdblist_to_service(ui, dry, name), dry, 'MDBList', LABELS[name],
+                                                       _ratings_only(name))
 
 
 def _to_plex(src):
@@ -33,7 +41,8 @@ def _from_plex(dst):
 
 
 def _from(src, dst):
-    return lambda ui, dry: kodisync.summary_from_service(kodisync.from_service(ui, dry, src, dst), dry, LABELS[src], LABELS[dst])
+    return lambda ui, dry: kodisync.summary_from_service(kodisync.from_service(ui, dry, src, dst), dry, LABELS[src], LABELS[dst],
+                                                         _ratings_only(src, dst))
 
 
 RUNNERS = {
@@ -65,6 +74,17 @@ RUNNERS = {
     ('plex', 'mdblist'): _from_plex('mdblist'),
     ('plex', 'simkl'): _from_plex('simkl'),
     ('plex', 'wetrakr'): _from_plex('wetrakr'),
+    # TMDB keeps ratings only: written to from every place that has ratings, read from into all of them. Not AniList (no TMDB ids there).
+    ('kodi', 'tmdb'): _kodi_to('tmdb'),
+    ('simkl', 'tmdb'): _simkl_to('tmdb'),
+    ('mdblist', 'tmdb'): _mdblist_to('tmdb'),
+    ('wetrakr', 'tmdb'): _from('wetrakr', 'tmdb'),
+    ('plex', 'tmdb'): _from_plex('tmdb'),
+    ('tmdb', 'kodi'): _from('tmdb', 'kodi'),
+    ('tmdb', 'simkl'): _from('tmdb', 'simkl'),
+    ('tmdb', 'mdblist'): _from('tmdb', 'mdblist'),
+    ('tmdb', 'wetrakr'): _from('tmdb', 'wetrakr'),
+    ('tmdb', 'plex'): _to_plex('tmdb'),
 }
 
 

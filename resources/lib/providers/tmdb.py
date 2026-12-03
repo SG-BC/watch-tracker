@@ -4,7 +4,9 @@ a movie or episode, the editor (Edit recent items) and the rating sync use it li
 Ratings go out as whole numbers 1-10 (TMDB itself allows half steps). TMDB ignores a date on a new rating, so a rating is
 dated when it is saved. A rating needs the TMDB id of the movie or show: the one the item carries, else TMDB's own lookup of
 its imdb / tvdb id (tmdbapi.tmdb_id)."""
-from .. import cfg, log, net, status, tmdbapi, ui
+import time
+
+from .. import cfg, log, net, status, syncmap, tmdbapi, ui
 from .base import Provider
 
 
@@ -92,6 +94,118 @@ class TMDB(Provider):
                     return failed
                 removed += 1
         return net.Result(status=200, body={'deleted': removed, 'not_found': not_found})
+
+    # ------------------------------------------------------------------ sync: TMDB -> others
+    def read_ratings(self):
+        """Every rating on TMDB -> a Simkl-shaped ratings payload: whole numbers (half up), the date of each movie / show rating
+        when TMDB gives it. Episode ratings come as a show entry with its seasons. Raises RuntimeError."""
+        movies, shows = [], []
+        for rows, kind, out in ((tmdbapi.read_rated('movie'), 'movie', movies), (tmdbapi.read_rated('tv'), 'show', shows)):
+            for row in rows:
+                item = syncmap.media({'title': row['title'], 'year': row['year'], 'ids': {'tmdb': row['id']}}, kind)
+                stamp = syncmap.normalize_ts(row['rated_at']) if row.get('rated_at') else None
+                if item:
+                    out.append(dict(item, rating=row['rating'], **({'rated_at': stamp} if stamp else {})))
+        try:
+            episodes = tmdbapi.read_rated_episodes() or []
+        except RuntimeError as e:
+            log.debug('tmdb: episode ratings not read ({})'.format(e))
+            episodes = []
+        by_show = {}
+        for row in episodes:
+            by_show.setdefault(row['show'], {}).setdefault(row['season'], []).append({'number': row['episode'], 'rating': row['rating']})
+        for show, seasons in by_show.items():
+            item = syncmap.media({'ids': {'tmdb': show}}, 'show')
+            if item:
+                shows.append(dict(item, seasons=[{'number': n, 'episodes': sorted(eps, key=lambda e: e['number'])}
+                                                 for n, eps in sorted(seasons.items())]))
+        out = {}
+        if movies:
+            out['movies'] = movies
+        if shows:
+            out['shows'] = shows
+        return out
+
+    # ------------------------------------------------------------------ sync: others -> TMDB (add-only)
+    batch_size = 50                         # events per call: each one is a request, so a sync stays cancellable
+    MINE_TTL = 600
+    _mine = None
+    _mine_at = 0.0
+    _episodes_known = False
+
+    def forget_cache(self):
+        self._mine, self._mine_at = None, 0.0
+
+    def _existing(self):
+        """What is rated on TMDB already: {('movie', id) | ('show', id) | ('episode', show, season, number): rating}. Read once
+        per sync (kept 10 minutes) so a rating is only added where there is none. Raises RuntimeError."""
+        if self._mine is not None and time.time() - self._mine_at < self.MINE_TTL:
+            return self._mine
+        mine = {}
+        for row in tmdbapi.read_rated('movie'):
+            mine[('movie', row['id'])] = row['rating']
+        for row in tmdbapi.read_rated('tv'):
+            mine[('show', row['id'])] = row['rating']
+        self._episodes_known = False
+        try:
+            episodes = tmdbapi.read_rated_episodes()
+        except RuntimeError as e:
+            log.debug('tmdb: episode ratings not readable ({})'.format(e))
+            episodes = None
+        if episodes is not None:
+            self._episodes_known = True
+            for row in episodes:
+                mine[('episode', row['show'], row['season'], row['episode'])] = row['rating']
+        self._mine, self._mine_at = mine, time.time()
+        return mine
+
+    def add_ratings(self, payload):
+        """A rating is sent only where TMDB has none yet (an existing one is never changed). One request per rating: TMDB has
+        no bulk call. An item TMDB does not know is reported as not found."""
+        try:
+            mine = self._existing()
+        except RuntimeError as e:
+            log.debug('tmdb: could not read the existing ratings ({}), nothing sent'.format(e))
+            return net.Result(network_error=True)
+        added, not_found = {'movies': 0, 'shows': 0, 'episodes': 0}, {'movies': [], 'shows': []}
+
+        def send(bucket, item, kind, tmdb, value, season=None, episode=None):
+            key = ('episode', tmdb, season, episode) if kind == 'episode' else (kind, tmdb)
+            if key in mine:
+                return None
+            res = tmdbapi.rate(kind, tmdb, value, season, episode)
+            status.report('tmdb', res)
+            if res.ok:
+                mine[key] = value
+                added[kind + 's'] += 1
+                return None
+            if res.status == 404:
+                not_found[bucket].append(item)
+                return None
+            return res
+
+        for bucket, tv, kind in (('movies', 'movie', 'movie'), ('shows', 'tv', 'show')):
+            for it in payload.get(bucket) or []:
+                tmdb = tmdbapi.tmdb_id(tv, it.get('ids'))
+                if tmdb is None:
+                    not_found[bucket].append(it)
+                    continue
+                if kind == 'show' and it.get('seasons'):
+                    if not self._episodes_known:
+                        log.debug('tmdb: episode ratings not sent (the existing ones cannot be read)')
+                        continue
+                    for season in it['seasons']:
+                        for ep in season.get('episodes') or []:
+                            if ep.get('rating'):
+                                failed = send(bucket, it, 'episode', tmdb, ep['rating'], season.get('number'), ep.get('number'))
+                                if failed is not None:
+                                    return failed
+                    continue
+                if it.get('rating'):
+                    failed = send(bucket, it, kind, tmdb, it['rating'])
+                    if failed is not None:
+                        return failed
+        return net.Result(status=200, body={'added': added, 'not_found': not_found})
 
 
 PROVIDER = TMDB()

@@ -109,6 +109,8 @@ def to_service(ui, dry, name):
     movies, shows, episodes = read_library()
     stats, totals, unmatched = Counter(), Counter(), []
     history, ratings = kodimap.kodi_to_simkl(movies, shows, episodes, since, stats)
+    if dest.ratings_only:
+        history = {}
     if not dry:
         for base, payload, write in ((30, history, dest.add_history), (70, ratings, dest.add_ratings)):
             if ui.cancelled():
@@ -125,10 +127,11 @@ def to_simkl(ui, dry=False):
     return to_service(ui, dry, 'simkl')
 
 
-def summary_to(results, dry=False, label='Simkl'):
+def summary_to(results, dry=False, label='Simkl', ratings_only=False):
     s, t = results['stats'], results['totals']
-    lines = ['{} to {}: {} movies, {} episodes ({} with their Kodi date, {} undated = watched today), {} ratings.'.format(
-        'Would send' if dry else 'Sent', label, s['movies'], s['episodes'], s['dated'], s['undated'], s['ratings'])]
+    lines = ['{} to {}: {} ratings.'.format('Would send' if dry else 'Sent', label, s['ratings'])] if ratings_only else [
+        '{} to {}: {} movies, {} episodes ({} with their Kodi date, {} undated = watched today), {} ratings.'.format(
+            'Would send' if dry else 'Sent', label, s['movies'], s['episodes'], s['dated'], s['undated'], s['ratings'])]
     if results.get('since'):
         lines.append('Only items played since the last sync were checked.')
     if s['unmatched']:
@@ -221,7 +224,9 @@ def simkl_to_mdblist(ui, dry=False):
 
 
 def _push(ui, dest, history, ratings, totals, unmatched, base):
-    """Send neutral history, then ratings, to a writing service (batched, cancellable)."""
+    """Send neutral history, then ratings, to a writing service (batched, cancellable). A ratings-only one gets no history."""
+    if dest.ratings_only:
+        history = {}
     for at, payload, write in ((base, history, dest.add_history), (base + 25, ratings, dest.add_ratings)):
         if ui.cancelled():
             raise sync.Cancelled()
@@ -230,12 +235,13 @@ def _push(ui, dest, history, ratings, totals, unmatched, base):
             sync.Pusher(write, sync.batch_for(dest), totals, unmatched, dest.label).push(payload)
 
 
-def summary_to_service(results, dry, src_label, dst_label):
+def summary_to_service(results, dry, src_label, dst_label, ratings_only=False):
     if results.get('unchanged'):
         return 'Nothing has changed on {} since the last sync.'.format(src_label)
     s, t = results['stats'], results['totals']
-    lines = ['{} to {}: {} movies, {} episodes, {} whole shows, {} ratings.'.format(
-        'Would send' if dry else 'Sent', dst_label, s['movies'], s['episodes'], s['shows'], s['ratings'])]
+    lines = ['{} to {}: {} ratings.'.format('Would send' if dry else 'Sent', dst_label, s['ratings'])] if ratings_only else [
+        '{} to {}: {} movies, {} episodes, {} whole shows, {} ratings.'.format(
+            'Would send' if dry else 'Sent', dst_label, s['movies'], s['episodes'], s['shows'], s['ratings'])]
     if s['unmatched']:
         lines.append('{} {} items have no usable ids and were skipped.'.format(s['unmatched'], src_label))
     if t['not_found']:
@@ -299,7 +305,18 @@ def _read_anilist(ui, state, key):
     return history, ratings, {}
 
 
-READERS = {'wetrakr': _read_wetrakr, 'anilist': _read_anilist}
+def _read_tmdb(ui, state, key):
+    """-> ({}, ratings, snapshot): every TMDB rating (TMDB keeps no watch history and has no change stamp, so it is read whole)."""
+    tm = _need('tmdb')
+    ui.update(5, 'Reading your TMDB ratings...')
+    try:
+        ratings = tm.read_ratings()
+    except RuntimeError as e:
+        raise sync.SyncError('Could not read TMDB ({}). Try again.'.format(e))
+    return {}, ratings, {}
+
+
+READERS = {'wetrakr': _read_wetrakr, 'anilist': _read_anilist, 'tmdb': _read_tmdb}
 
 
 def from_service(ui, dry, src, dst):
@@ -328,12 +345,12 @@ def from_service(ui, dry, src, dst):
     return results
 
 
-def summary_from_service(results, dry, src_label, dst_label):
+def summary_from_service(results, dry, src_label, dst_label, ratings_only=False):
     if results.get('unchanged'):
         return 'Nothing has changed on {} since the last sync.'.format(src_label)
     if 'updates' in results:
         return summary_from_simkl(results, dry).replace('Simkl items', src_label + ' items')
-    return summary_to_service(results, dry, src_label, dst_label)
+    return summary_to_service(results, dry, src_label, dst_label, ratings_only)
 
 
 def summary_from_simkl(results, dry=False):

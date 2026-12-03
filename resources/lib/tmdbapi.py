@@ -10,6 +10,7 @@
 * Never logs tokens, session ids or approval addresses: only the method, the path and the status.
 """
 import json
+import math
 import os
 import threading
 import time
@@ -212,3 +213,86 @@ def rate(kind, tmdb, value, season=None, episode=None):
 
 def unrate(kind, tmdb, season=None, episode=None):
     return request(3, 'DELETE', rating_path(kind, tmdb, season, episode), session=True)
+
+
+# ------------------------------------------------------------------------------ the user's rated lists (for the sync)
+MAX_PAGES = 1000
+
+
+def v3_id():
+    """The v3 id of the account (the v3 lists need it): kept at login, else asked now. None when TMDB does not tell."""
+    stored = account().load()
+    if stored.get('v3_id'):
+        return int(stored['v3_id'])
+    info = request(3, 'GET', '/account', session=True)
+    if info.ok and info.body.get('id'):
+        stored['v3_id'] = info.body['id']
+        account()._save(stored)
+        return int(info.body['id'])
+    return None
+
+
+def _all(version, path, user=False, session=False):
+    """Every row of a paged list (20 a page). Raises RuntimeError when TMDB stops answering."""
+    rows, page, total = [], 1, 1
+    while page <= total and page <= MAX_PAGES:
+        res = request(version, 'GET', path, params={'page': page}, user=user, session=session)
+        if not res.ok or not isinstance(res.body.get('results'), list):
+            raise RuntimeError('TMDB answered {}'.format(net.summarize(res)))
+        rows += res.body['results']
+        total = int(res.body.get('total_pages') or 1)
+        page += 1
+    return rows
+
+
+def _score(value):
+    """A TMDB rating (half steps) as a whole number 1-10, half up: 8.5 -> 9, 7.5 -> 8, 0.5 -> 1."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return max(1, min(10, int(math.floor(number + 0.5)))) if number > 0 else None
+
+
+def read_rated(kind):
+    """The user's ratings of 'movie' or 'tv' -> [{'id', 'title', 'year', 'rating', 'rated_at'}]. The v4 list carries the date of
+    each rating; when it does not answer the v3 list is used (no dates). Raises RuntimeError."""
+    stored = account().load()
+    rows = None
+    if stored.get('account_id'):
+        try:
+            rows = _all(4, '/account/{}/{}/rated'.format(stored['account_id'], kind), user=True)
+        except RuntimeError as e:
+            log.debug('tmdb: the v4 {} ratings are not available ({}), using v3'.format(kind, e))
+    if rows is None:
+        vid = v3_id()
+        if vid is None:
+            raise RuntimeError('TMDB would not tell which account this is; log in again')
+        rows = _all(3, '/account/{}/rated/{}'.format(vid, 'movies' if kind == 'movie' else 'tv'), session=True)
+    out = []
+    for row in rows:
+        mine = row.get('account_rating') if isinstance(row.get('account_rating'), dict) else {}
+        score = _score(mine.get('value', row.get('rating')))
+        if score is None or not row.get('id'):
+            continue
+        year = str(row.get('release_date') or row.get('first_air_date') or '')[:4]
+        out.append({'id': int(row['id']), 'title': row.get('title') or row.get('name') or '',
+                    'year': int(year) if year.isdigit() else None, 'rating': score, 'rated_at': mine.get('created_at')})
+    return out
+
+
+def read_rated_episodes():
+    """The user's episode ratings -> [{'show', 'season', 'episode', 'rating'}] (v3 only: no dates). None when the account id is
+    unknown. Raises RuntimeError."""
+    vid = v3_id()
+    if vid is None:
+        log.debug('tmdb: episode ratings skipped (no v3 account id)')
+        return None
+    out = []
+    for row in _all(3, '/account/{}/rated/tv/episodes'.format(vid), session=True):
+        score = _score(row.get('rating'))
+        if score is None or not row.get('show_id') or row.get('season_number') is None or row.get('episode_number') is None:
+            continue
+        out.append({'show': int(row['show_id']), 'season': int(row['season_number']), 'episode': int(row['episode_number']),
+                    'rating': score})
+    return out

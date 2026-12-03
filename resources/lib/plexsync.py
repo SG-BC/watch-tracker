@@ -12,7 +12,7 @@ from collections import Counter
 
 from . import cfg, kodimap, kodisync, log, plexapi, plexmap, providers, sync
 
-LABELS = {'mdblist': 'MDBList', 'simkl': 'Simkl', 'wetrakr': 'WeTrakr'}
+LABELS = {'mdblist': 'MDBList', 'simkl': 'Simkl', 'wetrakr': 'WeTrakr', 'tmdb': 'TMDB'}
 
 
 def _file():
@@ -83,7 +83,7 @@ def _read_source(ui, dry, src):
             return None, None
         rows, snapshot = read[0], read[1]
     else:
-        read = kodisync._read_wetrakr(ui, state, key)
+        read = (kodisync._read_tmdb if src == 'tmdb' else kodisync._read_wetrakr)(ui, state, key)
         if read is None:
             return None, None
         rows, snapshot = kodimap.neutral_to_rows(read[0], read[1]), read[2]
@@ -193,8 +193,11 @@ def summary_from_plex(results, dry=False):
     dst = LABELS.get(results['dst'], results['dst'])
     s, t = results['stats'], results['totals']
     lines = ['Read from Plex: {}.'.format(', '.join(results['servers']) or 'no server answered')]
-    lines.append('{} to {}: {} movies, {} episodes ({} with their Plex date, {} undated = watched today), {} ratings.'.format(
-        'Would send' if dry else 'Sent', dst, s['movies'], s['episodes'], s['dated'], s['undated'], s['ratings']))
+    if providers.get(results['dst']).ratings_only:
+        lines.append('{} to {}: {} ratings.'.format('Would send' if dry else 'Sent', dst, s['ratings']))
+    else:
+        lines.append('{} to {}: {} movies, {} episodes ({} with their Plex date, {} undated = watched today), {} ratings.'.format(
+            'Would send' if dry else 'Sent', dst, s['movies'], s['episodes'], s['dated'], s['undated'], s['ratings']))
     if results.get('since'):
         lines.append('Only items watched or rated since the last sync were checked.')
     if s['unmatched']:
