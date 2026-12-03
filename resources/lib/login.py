@@ -51,8 +51,56 @@ def fetch_username(name):
     return username or ''
 
 
+def pair_login_token(name):
+    """AniList from a phone: the same small page as TMDB's token (a QR code and a code on the screen). The page sends the phone to
+    AniList to approve and takes the long code AniList shows. -> True when logged in, False when cancelled or failed, None when
+    the page cannot be opened (no home-network address): the caller then lets the user paste the code with the keyboard."""
+    from . import tmdbpair
+    label = providers.get(name).label
+    account = auth.get(name)
+
+    def verify(token):
+        previous = account.load()
+        account.store_pasted_token(token)
+        try:
+            ok = bool(providers.get(name).fetch_username())
+        except Exception as e:
+            log.debug('{} code check failed: {!r}'.format(name, e))
+            ok = False
+        if not ok:                                              # a wrong code must not cost an earlier working login
+            if previous.get('access_token'):
+                account._save(previous)
+            else:
+                account.logout()
+        return ok
+
+    pairing = tmdbpair.Pairing(verify, lambda token: None, page=tmdbpair.anilist_page(account.authorize_url()))
+    try:
+        pairing.start()
+    except tmdbpair.PairingError as e:
+        log.debug('{} pairing page not available: {}'.format(name, e))
+        return None
+    message = ('On your phone, open:\n[B]{}[/B]\nEnter the code [B]{}[/B]. The page sends you to {} to approve: copy the long code '
+               'it shows and paste it on the page.\n\nYour phone must use the same Wi-Fi as this device. Waiting...'
+               ).format(pairing.url, pairing.code, label)
+    note = ('Scan the QR code (same Wi-Fi as this device). The page sends you to {} to approve: copy the long code it shows and '
+            'paste it back on the page. Press Back to cancel.').format(label)
+    result = _wait_for_pairing(pairing, label + ' login', message, note)
+    if result != 'ok':
+        if result is None:
+            ui.notify('{} login cancelled'.format(label))
+        return False
+    fetch_username(name)
+    _set_enabled(name, True)
+    status.set_status(name, True)
+    ui.notify('{}: logged in'.format(label))
+    return True
+
+
 def login_with_token(name):
-    """AniList: open the authorize page, copy the token it shows, paste it here."""
+    """AniList: from a phone when possible, else open the authorize page, copy the token it shows and paste it here."""
+    if pair_login_token(name) is not None:
+        return
     label = providers.get(name).label
     account = auth.get(name)
     url = account.authorize_url()
@@ -135,6 +183,25 @@ def _type_tmdb_token():
     return True
 
 
+def _wait_for_pairing(pairing, title, message, note):
+    """The pairing screen (QR code and code) until the phone is done, Back is pressed or the time is up.
+    -> 'ok', 'locked' or None (cancelled / timed out). The page is closed on the way out."""
+    from . import tmdbpair
+    dialog = _waiting(title, message, pairing.url, pairing.code, qr_url='{}/?c={}'.format(pairing.url, pairing.code), note=note)
+    monitor = xbmc.Monitor()
+    try:
+        deadline = time.time() + tmdbpair.LIFETIME
+        while time.time() < deadline and not pairing.done.is_set():
+            if monitor.waitForAbort(1) or dialog.iscanceled():
+                break
+    finally:
+        dialog.close()
+        pairing.close()
+    if pairing.result == 'locked':
+        xbmcgui.Dialog().ok(title, 'Too many wrong codes. Please start the login again.')
+    return pairing.result
+
+
 def pair_tmdb_token():
     """Get the user's own TMDB app token from their phone (a small page on the home network; a QR code and a code on the
     screen), or typed in when the device has no home-network address. -> True when it is saved."""
@@ -149,22 +216,9 @@ def pair_tmdb_token():
                'Your phone must use the same Wi-Fi as this device. Waiting...').format(pairing.url, pairing.code)
     note = ('Scan the QR code (same Wi-Fi as this device) and paste your TMDB API Read Access Token. No token yet? Create a '
             'free developer app at themoviedb.org > Settings > API. Press Back to cancel.')
-    dialog = _waiting('TMDB token', message, pairing.url, pairing.code, qr_url='{}/?c={}'.format(pairing.url, pairing.code),
-                      note=note)
-    monitor = xbmc.Monitor()
-    try:
-        deadline = time.time() + tmdbpair.LIFETIME
-        while time.time() < deadline and not pairing.done.is_set():
-            if monitor.waitForAbort(1) or dialog.iscanceled():
-                break
-    finally:
-        dialog.close()
-        pairing.close()
-    if pairing.result == 'ok':
+    if _wait_for_pairing(pairing, 'TMDB token', message, note) == 'ok':
         ui.notify('TMDB: token saved')
         return True
-    if pairing.result == 'locked':
-        xbmcgui.Dialog().ok('TMDB', 'Too many wrong codes. Please start the login again.')
     return False
 
 

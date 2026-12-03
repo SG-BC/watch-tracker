@@ -264,7 +264,7 @@ msgid "Add Watch Tracker as a video add-on widget in your skin to get Your Next 
 msgstr ""
 
 msgctxt "#30255"
-msgid "Open the page shown on screen, approve, then paste the code AniList displays."
+msgid "Scan the QR code with your phone, approve on AniList and paste the long code AniList shows."
 msgstr ""
 
 msgctxt "#30256"
