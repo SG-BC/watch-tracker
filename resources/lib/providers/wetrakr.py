@@ -269,8 +269,9 @@ class WeTrakr(Provider):
     def _compact(self, endpoint, params=None):
         """Yield the compact rows of a list (small rows, up to 5,000 a page, walked with the `after` cursor
         WeTrakr hands back in X-Pagination-Next). Raises RuntimeError on a refused page."""
-        after, shown = None, 0
+        after, shown, total = None, 0, 0
         for _ in range(MAX_COMPACT_PAGES):
+            net.check_cancel()
             query = dict(params or {}, compact='true', limit=COMPACT_PAGE)
             if after:
                 query['after'] = after
@@ -284,7 +285,10 @@ class WeTrakr(Provider):
                 if shown < 2:                       # real shapes for the next debug log
                     shown += 1
                     log.debug('sample wetrakr {}: {}'.format(endpoint, json.dumps(row)[:300]))
+                total += 1
                 yield row
+            if rows:
+                net.sync_note('Reading WeTrakr: {:,} items...'.format(total))
             after = res.headers.get('x-pagination-next')
             if not after or not rows:
                 return

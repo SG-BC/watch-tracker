@@ -30,7 +30,7 @@ def _pace():
     with _pace_lock:
         wait = _last_call[0] + MIN_INTERVAL - time.time()
         if wait > 0:
-            time.sleep(wait)
+            net.sleep(wait)
         _last_call[0] = time.time()
 
 
@@ -106,7 +106,7 @@ def request(version, method, path, params=None, json_data=None, user=False, sess
         _pace()
         res = net.request(method, url, params=query or None, json_data=json_data, headers=headers)
         if res.status == 429 and attempt == 1:
-            time.sleep(min(30, res.retry_after or 2))
+            net.sleep(min(30, res.retry_after or 2))
             continue
         break
     log.debug('tmdb {} /{}{} -> {}'.format(method, version, path, net.summarize(res)))
@@ -236,11 +236,14 @@ def _all(version, path, user=False, session=False):
     """Every row of a paged list (20 a page). Raises RuntimeError when TMDB stops answering."""
     rows, page, total = [], 1, 1
     while page <= total and page <= MAX_PAGES:
+        net.check_cancel()
         res = request(version, 'GET', path, params={'page': page}, user=user, session=session)
         if not res.ok or not isinstance(res.body.get('results'), list):
             raise RuntimeError('TMDB answered {}'.format(net.summarize(res)))
         rows += res.body['results']
         total = int(res.body.get('total_pages') or 1)
+        if total > 1:
+            net.sync_note('Reading TMDB: page {} of {}...'.format(page, total))
         page += 1
     return rows
 

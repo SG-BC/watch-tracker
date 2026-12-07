@@ -37,7 +37,7 @@ def _pace():
     with _pace_lock:
         wait = _last_call[0] + MIN_INTERVAL - time.time()
         if wait > 0:
-            time.sleep(wait)
+            net.sleep(wait)
         _last_call[0] = time.time()
 
 
@@ -241,14 +241,18 @@ class AniList(Provider):
         added, not_found = {'movies': 0, 'shows': 0}, {'movies': [], 'shows': []}
         for key, kind in (('movies', 'movie'), ('shows', 'show')):
             for it in payload.get(key) or []:
+                net.check_cancel()
+                units = syncmap.count_events({key: [it]})
                 media_id = self.media_id(kind, it.get('title'), it.get('year'), it.get('ids'))
                 if media_id is None:
                     not_found[key].append(it)
+                    net.sync_step(units)
                     continue
                 res = fn(kind, it, media_id)
                 if res is not None and not res.ok:
                     return res
                 added[key] += 1
+                net.sync_step(units)
         return net.Result(status=200, body={'added': added, 'not_found': {k: v for k, v in not_found.items() if v}})
 
     @staticmethod

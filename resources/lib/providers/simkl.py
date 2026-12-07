@@ -19,7 +19,7 @@ def _pace():
     with _pace_lock:
         wait = _last_call[0] + MIN_INTERVAL - time.time()
         if wait > 0:
-            time.sleep(wait)
+            net.sleep(wait)
         _last_call[0] = time.time()
 
 

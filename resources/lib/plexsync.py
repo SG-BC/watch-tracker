@@ -10,7 +10,7 @@ import json
 import os
 from collections import Counter
 
-from . import cfg, kodimap, kodisync, log, plexapi, plexmap, providers, sync
+from . import cfg, kodimap, kodisync, log, net, plexapi, plexmap, providers, sync
 
 LABELS = {'mdblist': 'MDBList', 'simkl': 'Simkl', 'wetrakr': 'WeTrakr', 'tmdb': 'TMDB'}
 
@@ -94,8 +94,15 @@ def _read_source(ui, dry, src):
     return rows, commit
 
 
-def _apply(server, acts, stats):
-    for kind, key, value in acts:
+def _apply(server, acts, stats, ui=None, base=55, span=40):
+    total = len(acts)
+    ctx = net.sync_ctx() if ui is not None else None
+    for n, (kind, key, value) in enumerate(acts, 1):
+        net.check_cancel()
+        if ui is not None and ui.cancelled():
+            raise sync.Cancelled()
+        if ctx is not None and (n == 1 or n % 5 == 0 or n == total):
+            ctx.update(base + int(span * n / max(1, total)), 'Updating Plex ({}): {:,} / {:,}'.format(server.name, n, total))
         res = server.scrobble(key) if kind == 'scrobble' else server.rate(key, value[0], value[1])
         if not res.ok:
             stats['failed'] += 1
@@ -107,29 +114,31 @@ def to_plex(ui, dry, src):
     _ready()
     if src != 'mdblist' and not dry:
         kodisync._need(src)
-    rows, commit = _read_source(ui, dry, src)
-    if rows is None:
-        return {'unchanged': True, 'src': src}
-    ui.update(50, 'Connecting to Plex...')
-    targets, skipped = plexapi.connect_chosen()
-    done = []
-    for n, (server, libraries) in enumerate(targets):
-        if ui.cancelled():
-            raise sync.Cancelled()
-        ui.update(55 + int(40 * n / max(1, len(targets))), 'Plex: {}...'.format(server.name))
-        stats = Counter()
-        try:
-            lib = read_library(server, libraries)
-            updates = kodimap.simkl_to_kodi(rows, lib.index(), stats, dated=True)
-            if not dry:
-                _apply(server, plexmap.actions(updates), stats)
-        except plexapi.ServerDown as e:
-            skipped.append((server.name, str(e).split(': ', 1)[-1]))
-            continue
-        stats['empty'] = int(lib.empty())
-        done.append((server.name, stats))
-    if not dry and not skipped:
-        commit()
+    with net.sync_scope(ui) as ctx:
+        rows, commit = _read_source(ui, dry, src)
+        if rows is None:
+            return {'unchanged': True, 'src': src}
+        ctx.update(50, 'Connecting to Plex...')
+        targets, skipped = plexapi.connect_chosen()
+        done = []
+        per = int(45 / max(1, len(targets)))
+        for n, (server, libraries) in enumerate(targets):
+            net.check_cancel()
+            base = 55 + per * n
+            ctx.update(base, 'Reading Plex: {}...'.format(server.name))
+            stats = Counter()
+            try:
+                lib = read_library(server, libraries)
+                updates = kodimap.simkl_to_kodi(rows, lib.index(), stats, dated=True)
+                if not dry:
+                    _apply(server, plexmap.actions(updates), stats, ui=ui, base=base, span=per)
+            except plexapi.ServerDown as e:
+                skipped.append((server.name, str(e).split(': ', 1)[-1]))
+                continue
+            stats['empty'] = int(lib.empty())
+            done.append((server.name, stats))
+        if not dry and not skipped:
+            commit()
     return {'servers': done, 'skipped': skipped, 'src': src}
 
 
@@ -168,23 +177,23 @@ def from_plex(ui, dry, dst):
     state, started = load_state(), sync.utc_now()
     key = 'to_' + dst
     since = (state.get(key) or {}).get('since')
-    targets, skipped = plexapi.connect_chosen(ui)
-    libraries = []
-    for n, (server, chosen) in enumerate(targets):
-        if ui.cancelled():
-            raise sync.Cancelled()
-        ui.update(10 + int(45 * n / max(1, len(targets))), 'Reading Plex: {}...'.format(server.name))
-        try:
-            libraries.append(read_library(server, chosen, history_since=since, history=True))
-        except plexapi.ServerDown as e:
-            skipped.append((server.name, str(e).split(': ', 1)[-1]))
-    stats, totals, unmatched = Counter(), Counter(), []
-    history, ratings = plexmap.plex_to_neutral(libraries, since, stats)
-    if not dry:
-        kodisync._push(ui, dest, history, ratings, totals, unmatched, 60)
-        if not skipped:
-            state[key] = {'since': started}
-            save_state(state)
+    with net.sync_scope(ui) as ctx:
+        targets, skipped = plexapi.connect_chosen(ui)
+        libraries = []
+        for n, (server, chosen) in enumerate(targets):
+            net.check_cancel()
+            ctx.update(10 + int(45 * n / max(1, len(targets))), 'Reading Plex: {}...'.format(server.name))
+            try:
+                libraries.append(read_library(server, chosen, history_since=since, history=True))
+            except plexapi.ServerDown as e:
+                skipped.append((server.name, str(e).split(': ', 1)[-1]))
+        stats, totals, unmatched = Counter(), Counter(), []
+        history, ratings = plexmap.plex_to_neutral(libraries, since, stats)
+        if not dry:
+            kodisync._push(ui, dest, history, ratings, totals, unmatched, 55)
+            if not skipped:
+                state[key] = {'since': started}
+                save_state(state)
     return {'stats': stats, 'totals': totals, 'unmatched': unmatched, 'since': since,
             'servers': [lib.name for lib in libraries], 'skipped': skipped, 'dst': dst}
 

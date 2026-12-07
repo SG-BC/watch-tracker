@@ -29,8 +29,7 @@ class SyncError(Exception):
     pass
 
 
-class Cancelled(Exception):
-    pass
+Cancelled = net.Cancelled
 
 
 def _state_file(dest='simkl'):
@@ -104,14 +103,32 @@ class Collector:
 
 
 class Pusher:
-    def __init__(self, fn, batch, stats, unmatched=None, label='Simkl'):
+    def __init__(self, fn, batch, stats, unmatched=None, label='Simkl', ui=None, base=0, span=0, verb=None):
         self.fn, self.batch, self.stats, self.label = fn, max(MIN_BATCH, batch), stats, label
         self.unmatched = unmatched if unmatched is not None else []
+        self.ui, self.base, self.span = ui, base, span
+        self.verb = verb or ('Sending to ' + label)
         self.failures = 0
 
     def push(self, payload):
-        for chunk in syncmap.split(payload, self.batch):
+        chunks = syncmap.split(payload, self.batch)
+        if not chunks:
+            return
+        total = syncmap.count_events(payload)
+        ctx = net.sync_ctx() if self.ui is not None else None
+        if ctx is not None:
+            ctx.set_push(self.base, self.span, total, self.verb)
+        done = 0
+        for i, chunk in enumerate(chunks, 1):
+            net.check_cancel()
+            if self.ui is not None and self.ui.cancelled():
+                raise Cancelled()
+            if ctx is not None:
+                ctx.set_batch(i, len(chunks))
             self._send(chunk)
+            done += syncmap.count_events(chunk)
+            if ctx is not None:
+                ctx.advance_to(done)
 
     def _tally(self, body):
         added = body.get('added') or {}
@@ -128,10 +145,13 @@ class Pusher:
                         log.debug('not matched on {} ({}): {}'.format(self.label, kind, label))
 
     def _send(self, chunk):
+        net.check_cancel()
+        if self.ui is not None and self.ui.cancelled():
+            raise Cancelled()
         n = syncmap.count_events(chunk)
         res = self.fn(chunk)
         if not res.ok and res.network_error:
-            time.sleep(3)
+            net.sleep(3)
             res = self.fn(chunk)                       # one retry for a network blip
             if not res.ok and res.network_error:
                 raise SyncError('Network problem while talking to {}. Run the sync again; it resumes where it stopped.'.format(self.label))
@@ -191,9 +211,10 @@ class _Run:
             raise SyncError('Could not read from MDBList ({}). Try again.'.format(net.summarize(res)))
         return res.body
 
-    def pusher(self, write):
+    def pusher(self, write, base=0, span=0, verb=None):
+        push_ui = self.ui if self.dest_name == 'simkl' else None
         return Pusher(write, self.state.get('batch', START_BATCH), self.results['totals'], self.results['unmatched'],
-                      self.sim.label)
+                      self.sim.label, ui=push_ui, base=base, span=span, verb=verb)
 
     def push(self, pusher, payload):
         if payload and (not self.dry or self.dest_name != 'simkl'):     # a collecting destination (Kodi, ...) still collects in the preview
@@ -201,8 +222,15 @@ class _Run:
             self.state['batch'] = pusher.batch
 
     def progress(self, base, span, fetched, total, label):
+        scale = 1.0 if self.dest_name == 'simkl' else 0.5
         done = min(1.0, fetched / total) if total else 0.0
-        self.ui.update(int(base + done * span), '{}: {} of {} rows'.format(label, fetched, total or '?'))
+        pct = int((base + done * span) * scale)
+        text = '{}: {} of {} rows'.format(label, fetched, total or '?')
+        ctx = net.sync_ctx()
+        if ctx:
+            ctx.update(pct, text)
+        else:
+            self.ui.update(pct, text)
 
     # ---- pass 1: dated plays
     def plays(self):
@@ -219,10 +247,11 @@ class _Run:
             fetched += sum(len(page.get(k) or []) for k in ('movies', 'episodes'))
             pagination = page.get('pagination') or {}
             cursor = pagination.get('next_cursor')
-            self.progress(0, 30, fetched, pagination.get('total') or 0, 'Watch history (plays)')
+            self.progress(0, 24, fetched, pagination.get('total') or 0, 'Watch history (plays)')
             if not cursor:
                 break
-        self.push(self.pusher(self.sim.add_history if self.sim else None), index.payload(stats))
+        self.push(self.pusher(self.sim.add_history if self.sim else None, 24, 6, 'Sending watch history to ' + self.sim.label),
+                  index.payload(stats))
         if not self.dry:
             st['since'] = self.started
             self.save()
@@ -234,7 +263,7 @@ class _Run:
         if not st.get('run_started') or self.dry:
             st.update(run_started=self.started, run_since=st.get('since'), cursor=None)
         since, cursor = st.get('run_since'), st.get('cursor')
-        pusher = self.pusher(self.sim.add_history if self.sim else None)
+        pusher = self.pusher(self.sim.add_history if self.sim else None, 30, 0, 'Sending watch history to ' + self.sim.label)
         stats, ctx, fetched = self.results['history'], syncmap.Context(index), 0
         self.ctx = ctx
         first = True
@@ -246,14 +275,18 @@ class _Run:
                 first = False
             rows = sum(len(page.get(k) or []) for k in ('movies', 'shows', 'seasons', 'episodes'))
             fetched += rows
-            self.push(pusher, syncmap.history_items_to_simkl(page, stats, ctx))
             pagination = page.get('pagination') or {}
+            total = pagination.get('total') or 0
+            done = min(1.0, fetched / total) if total else 0.0
+            pusher.base = int(30 + done * 36)
+            self.push(pusher, syncmap.history_items_to_simkl(page, stats, ctx))
             cursor = pagination.get('next_cursor')
             st['cursor'] = cursor
             self.save()
-            self.progress(30, 40, fetched, pagination.get('total') or 0, 'Watch history (items)')
+            self.progress(30, 36, fetched, total, 'Watch history (items)')
             if not cursor or rows == 0:
                 break
+        pusher.base, pusher.span = 66, 4
         self.push(pusher, ctx.markers(stats))
         if not self.dry:
             st.update(since=st['run_started'], run_started=None, run_since=None, cursor=None)
@@ -266,9 +299,9 @@ class _Run:
             st.update(run_started=self.started, run_since=st.get('since'), cursor=None)
         since, cursor = st.get('run_since'), st.get('cursor')
         sim = self.sim
-        history_push = self.pusher(sim.add_history if sim else None)
-        lists_push = self.pusher(sim.add_to_list if sim else None)
-        ratings_push = self.pusher(sim.add_ratings if sim else None)
+        history_push = self.pusher(sim.add_history if sim else None, 70, 0, 'Sending watch history to ' + sim.label)
+        lists_push = self.pusher(sim.add_to_list if sim else None, 70, 0, 'Sending list entries to ' + sim.label)
+        ratings_push = self.pusher(sim.add_ratings if sim else None, 70, 0, 'Sending ratings to ' + sim.label)
         ctx = self.ctx or syncmap.Context()
         stats, fetched, first = self.results['ratings'], 0, True
         while True:
@@ -279,6 +312,11 @@ class _Run:
                 first = False
             rows = sum(len(page.get(k) or []) for k in ('movies', 'shows', 'seasons', 'episodes'))
             fetched += rows
+            pagination = page.get('pagination') or {}
+            total = pagination.get('total') or 0
+            done = min(1.0, fetched / total) if total else 0.0
+            at = int(70 + done * 30)
+            history_push.base = lists_push.base = ratings_push.base = at
             ratings, backdated_history, backdated_lists = syncmap.ratings_page(
                 page, stats, ctx.seen_movies, ctx.seen_shows, episodes=self.dest_name in ('kodi', 'plex'))
             # file rated-only items with their rating date FIRST, then rate them
@@ -289,11 +327,10 @@ class _Run:
             self.push(ratings_push, ratings)
             if backdated_lists and not self.dry:       # rated first, watched later: re-dated when watched
                 pending_ratings.add_from_payloads('simkl', backdated_lists, ratings)
-            pagination = page.get('pagination') or {}
             cursor = pagination.get('next_cursor')
             st['cursor'] = cursor
             self.save()
-            self.progress(70, 30, fetched, pagination.get('total') or 0, 'Ratings')
+            self.progress(70, 30, fetched, total, 'Ratings')
             if not cursor or rows == 0:
                 break
         if not self.dry:
@@ -311,11 +348,16 @@ def run(ui, dry=False, dest='simkl'):
         raise SyncError('Log in to MDBList in the settings first.')
     if dest == 'simkl' and not dry and not providers.get('simkl').logged_in():
         raise SyncError('Log in to Simkl in the settings first.')
-    job = _Run(ui, dry, dest)
-    index = job.plays()
-    job.items(index)
-    job.ratings()
-    job.save()
+    with net.sync_scope(ui):
+        job = _Run(ui, dry, dest)
+        try:
+            index = job.plays()
+            job.items(index)
+            job.ratings()
+            job.save()
+        except Cancelled:
+            job.save()
+            raise
     if dest != 'simkl':
         job.results['collected'] = (job.sim.history, job.sim.ratings)
     if dest != 'simkl':      # the pair's own summary is logged by pairs.run; this adds what MDBList held

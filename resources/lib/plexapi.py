@@ -245,14 +245,14 @@ class Server:
     def _send(self, method, path, params, headers_, timeout):
         res = net.request(method, self.uri + path, params=params, headers=headers_, timeout=timeout)
         if res.status == 429:                                   # asked too much: wait once, then try again
-            time.sleep(min(30, res.retry_after or 5))
+            net.sleep(min(30, res.retry_after or 5))
             res = net.request(method, self.uri + path, params=params, headers=headers_, timeout=timeout)
         return res
 
     def _pace(self):
         wait = PACE - (time.time() - self._last)
         if wait > 0:
-            time.sleep(wait)
+            net.sleep(wait)
         self._last = time.time()
 
     def call(self, method, path, params=None, start=None, size=None):
@@ -285,6 +285,7 @@ class Server:
         """Yield every row of a paged list (Metadata or Directory). Raises ServerDown."""
         start, size = 0, PAGE
         while True:
+            net.check_cancel()
             res = self.call('GET', path, params, start, size)
             if res.network_error or (res.status or 0) >= 500:  # slow or struggling: a smaller page, once
                 size = max(MIN_PAGE, size // 2)
@@ -299,6 +300,10 @@ class Server:
             total = _int(res.headers.get('x-plex-container-total-size'))
             if total is None:
                 total = _int(mc.get('totalSize'))
+            if total:
+                net.sync_note('Reading Plex ({}): {:,} / {:,} items...'.format(self.name, min(start, total), total))
+            elif rows:
+                net.sync_note('Reading Plex ({}): {:,} items...'.format(self.name, start))
             if not rows or (total is not None and start >= total) or (total is None and len(rows) < size):
                 return
 

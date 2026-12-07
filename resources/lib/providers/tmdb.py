@@ -186,25 +186,32 @@ class TMDB(Provider):
 
         for bucket, tv, kind in (('movies', 'movie', 'movie'), ('shows', 'tv', 'show')):
             for it in payload.get(bucket) or []:
+                net.check_cancel()
+                units = syncmap.count_events({bucket: [it]})
                 tmdb = tmdbapi.tmdb_id(tv, it.get('ids'))
                 if tmdb is None:
                     not_found[bucket].append(it)
+                    net.sync_step(units)
                     continue
                 if kind == 'show' and it.get('seasons'):
                     if not self._episodes_known:
                         log.debug('tmdb: episode ratings not sent (the existing ones cannot be read)')
+                        net.sync_step(units)
                         continue
                     for season in it['seasons']:
                         for ep in season.get('episodes') or []:
+                            net.check_cancel()
                             if ep.get('rating'):
                                 failed = send(bucket, it, 'episode', tmdb, ep['rating'], season.get('number'), ep.get('number'))
                                 if failed is not None:
                                     return failed
+                            net.sync_step(1)
                     continue
                 if it.get('rating'):
                     failed = send(bucket, it, kind, tmdb, it['rating'])
                     if failed is not None:
                         return failed
+                net.sync_step(units)
         return net.Result(status=200, body={'added': added, 'not_found': not_found})
 
 

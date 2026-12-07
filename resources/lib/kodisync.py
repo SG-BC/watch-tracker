@@ -15,7 +15,7 @@ from collections import Counter
 
 import xbmc
 
-from . import cfg, kodimap, log, providers, sync
+from . import cfg, kodimap, log, net, providers, sync, syncmap
 
 PAGE = 500
 # (kind, Simkl type, status): which lists hold watched items. 'completed' shows need no episode list.
@@ -105,21 +105,15 @@ def to_service(ui, dry, name):
     state, started = load_state(), sync.utc_now()
     key = 'to_' + name
     since = (state.get(key) or {}).get('since')
-    ui.update(5, 'Reading the Kodi library...')
-    movies, shows, episodes = read_library()
-    stats, totals, unmatched = Counter(), Counter(), []
-    history, ratings = kodimap.kodi_to_simkl(movies, shows, episodes, since, stats)
-    if dest.ratings_only:
-        history = {}
-    if not dry:
-        for base, payload, write in ((30, history, dest.add_history), (70, ratings, dest.add_ratings)):
-            if ui.cancelled():
-                raise sync.Cancelled()
-            ui.update(base, 'Sending to {}...'.format(dest.label))
-            if payload:
-                sync.Pusher(write, sync.batch_for(dest), totals, unmatched, dest.label).push(payload)
-        state[key] = {'since': started}
-        save_state(state)
+    with net.sync_scope(ui) as ctx:
+        ctx.update(5, 'Reading the Kodi library...')
+        movies, shows, episodes = read_library()
+        stats, totals, unmatched = Counter(), Counter(), []
+        history, ratings = kodimap.kodi_to_simkl(movies, shows, episodes, since, stats)
+        if not dry:
+            _push(ui, dest, history, ratings, totals, unmatched, 20)
+            state[key] = {'since': started}
+            save_state(state)
     return {'stats': stats, 'totals': totals, 'unmatched': unmatched, 'since': since}
 
 
@@ -185,19 +179,20 @@ def _read_simkl(ui, state, state_key):
 
 def from_simkl(ui, dry=False):
     state = load_state()
-    read = _read_simkl(ui, state, 'simkl_activities')
-    if read is None:
-        return {'unchanged': True}
-    rows, activities, date_from = read
-    ui.update(45, 'Reading the Kodi library...')
-    movies, shows, episodes = read_library()
-    stats = Counter()
-    updates = kodimap.simkl_to_kodi(rows, kodimap.KodiIndex(movies, shows, episodes), stats)
-    applied = 0
-    if not dry:
-        applied = apply_to_kodi(ui, updates, stats)
-        state['simkl_activities'] = activities
-        save_state(state)
+    with net.sync_scope(ui) as ctx:
+        read = _read_simkl(ui, state, 'simkl_activities')
+        if read is None:
+            return {'unchanged': True}
+        rows, activities, date_from = read
+        ctx.update(45, 'Reading the Kodi library...')
+        movies, shows, episodes = read_library()
+        stats = Counter()
+        updates = kodimap.simkl_to_kodi(rows, kodimap.KodiIndex(movies, shows, episodes), stats)
+        applied = 0
+        if not dry:
+            applied = apply_to_kodi(ui, updates, stats)
+            state['simkl_activities'] = activities
+            save_state(state)
     return {'stats': stats, 'updates': len(updates), 'applied': applied, 'first': not date_from,
             'empty': not (movies or episodes)}
 
@@ -206,16 +201,17 @@ def simkl_to_service(ui, dry, name):
     dest = providers.get(name) if dry else _need(name)
     state = load_state()
     key = 'simkl_to_' + name
-    read = _read_simkl(ui, state, key)
-    if read is None:
-        return {'unchanged': True}
-    rows, activities, date_from = read
-    stats, totals, unmatched = Counter(), Counter(), []
-    history, ratings = kodimap.simkl_rows_to_neutral(rows, stats)
-    if not dry:
-        _push(ui, dest, history, ratings, totals, unmatched, 50)
-        state[key] = activities
-        save_state(state)
+    with net.sync_scope(ui):
+        read = _read_simkl(ui, state, key)
+        if read is None:
+            return {'unchanged': True}
+        rows, activities, date_from = read
+        stats, totals, unmatched = Counter(), Counter(), []
+        history, ratings = kodimap.simkl_rows_to_neutral(rows, stats)
+        if not dry:
+            _push(ui, dest, history, ratings, totals, unmatched, 45)
+            state[key] = activities
+            save_state(state)
     return {'stats': stats, 'totals': totals, 'unmatched': unmatched, 'first': not date_from}
 
 
@@ -227,12 +223,22 @@ def _push(ui, dest, history, ratings, totals, unmatched, base):
     """Send neutral history, then ratings, to a writing service (batched, cancellable). A ratings-only one gets no history."""
     if dest.ratings_only:
         history = {}
-    for at, payload, write in ((base, history, dest.add_history), (base + 25, ratings, dest.add_ratings)):
-        if ui.cancelled():
-            raise sync.Cancelled()
-        ui.update(at, 'Sending to {}...'.format(dest.label))
-        if payload:
-            sync.Pusher(write, sync.batch_for(dest), totals, unmatched, dest.label).push(payload)
+    steps = []
+    if history:
+        steps.append(('Sending watch history to ' + dest.label, history, dest.add_history, syncmap.count_events(history)))
+    if ratings:
+        steps.append(('Sending ratings to ' + dest.label, ratings, dest.add_ratings, syncmap.count_events(ratings)))
+    if not steps:
+        return
+    span = max(1, 100 - int(base))
+    total = sum(s[3] for s in steps) or 1
+    at = int(base)
+    with net.sync_scope(ui):
+        for i, (verb, payload, write, count) in enumerate(steps):
+            net.check_cancel()
+            part = (100 - at) if i == len(steps) - 1 else max(1, int(span * count / total))
+            sync.Pusher(write, sync.batch_for(dest), totals, unmatched, dest.label, ui=ui, base=at, span=part, verb=verb).push(payload)
+            at = min(100, at + part)
 
 
 def summary_to_service(results, dry, src_label, dst_label, ratings_only=False):
@@ -268,11 +274,12 @@ def _counts(history, ratings):
 
 def mdblist_to_service(ui, dry, name):
     dest = providers.get(name) if dry else _need(name)
-    results = sync.run(ui, dry=dry, dest=name)
-    history, ratings = results.pop('collected')
-    totals, unmatched = Counter(), []
-    if not dry:
-        _push(ui, dest, history, ratings, totals, unmatched, 85)
+    with net.sync_scope(ui):
+        results = sync.run(ui, dry=dry, dest=name)
+        history, ratings = results.pop('collected')
+        totals, unmatched = Counter(), []
+        if not dry:
+            _push(ui, dest, history, ratings, totals, unmatched, 50)
     return {'stats': _counts(history, ratings), 'totals': totals, 'unmatched': unmatched}
 
 
@@ -323,25 +330,26 @@ def from_service(ui, dry, src, dst):
     """WeTrakr / AniList -> Kodi or another service (add-only)."""
     state = load_state()
     key = 'from_{}_to_{}'.format(src, dst)
-    read = READERS[src](ui, state, key)
-    if read is None:
-        return {'unchanged': True, 'src': src}
-    history, ratings, snapshot = read
-    totals, unmatched = Counter(), []
-    results = {'stats': _counts(history, ratings), 'totals': totals, 'unmatched': unmatched, 'src': src}
-    if dst == 'kodi':
-        ui.update(45, 'Reading the Kodi library...')
-        movies, shows, episodes = read_library()
-        stats = Counter()
-        updates = kodimap.simkl_to_kodi(kodimap.neutral_to_rows(history, ratings),
-                                        kodimap.KodiIndex(movies, shows, episodes), stats)
-        applied = 0 if dry else apply_to_kodi(ui, updates, stats)
-        results = {'stats': stats, 'updates': len(updates), 'applied': applied, 'src': src, 'empty': not (movies or episodes)}
-    elif not dry:
-        _push(ui, _need(dst), history, ratings, totals, unmatched, 50)
-    if not dry:
-        state[key] = snapshot
-        save_state(state)
+    with net.sync_scope(ui) as ctx:
+        read = READERS[src](ui, state, key)
+        if read is None:
+            return {'unchanged': True, 'src': src}
+        history, ratings, snapshot = read
+        totals, unmatched = Counter(), []
+        results = {'stats': _counts(history, ratings), 'totals': totals, 'unmatched': unmatched, 'src': src}
+        if dst == 'kodi':
+            ctx.update(45, 'Reading the Kodi library...')
+            movies, shows, episodes = read_library()
+            stats = Counter()
+            updates = kodimap.simkl_to_kodi(kodimap.neutral_to_rows(history, ratings),
+                                            kodimap.KodiIndex(movies, shows, episodes), stats)
+            applied = 0 if dry else apply_to_kodi(ui, updates, stats)
+            results = {'stats': stats, 'updates': len(updates), 'applied': applied, 'src': src, 'empty': not (movies or episodes)}
+        elif not dry:
+            _push(ui, _need(dst), history, ratings, totals, unmatched, 45)
+        if not dry:
+            state[key] = snapshot
+            save_state(state)
     return results
 
 
@@ -374,14 +382,15 @@ def summary_from_simkl(results, dry=False):
 
 # ------------------------------------------------------------------------------ MDBList -> Kodi (collected by sync.run)
 def mdblist_to_kodi(ui, dry=False):
-    results = sync.run(ui, dry=dry, dest='kodi')
-    history, ratings = results.pop('collected')
-    ui.update(88, 'Reading the Kodi library...')
-    movies, shows, episodes = read_library()
-    stats = Counter()
-    updates = kodimap.simkl_to_kodi(kodimap.neutral_to_rows(history, ratings),
-                                    kodimap.KodiIndex(movies, shows, episodes), stats)
-    applied = 0 if dry else apply_to_kodi(ui, updates, stats, base=90, span=10)
+    with net.sync_scope(ui) as ctx:
+        results = sync.run(ui, dry=dry, dest='kodi')
+        history, ratings = results.pop('collected')
+        ctx.update(55, 'Reading the Kodi library...')
+        movies, shows, episodes = read_library()
+        stats = Counter()
+        updates = kodimap.simkl_to_kodi(kodimap.neutral_to_rows(history, ratings),
+                                        kodimap.KodiIndex(movies, shows, episodes), stats)
+        applied = 0 if dry else apply_to_kodi(ui, updates, stats, base=60, span=40)
     return {'sync': results, 'stats': stats, 'updates': len(updates), 'applied': applied, 'empty': not (movies or episodes)}
 
 
