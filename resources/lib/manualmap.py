@@ -42,6 +42,8 @@ def ref(entry):
     out = {'kind': entry['kind'], 'ids': entry.get('ids') or {}, 'title': entry.get('title'), 'year': entry.get('year')}
     if entry['kind'] == 'episode':
         out.update(season=entry['season'], episode=entry['episode'])
+        if entry.get('episode_imdb'):
+            out['episode_imdb'] = entry['episode_imdb']
     return out
 
 

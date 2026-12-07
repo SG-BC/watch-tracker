@@ -9,7 +9,7 @@ import xbmcgui
 
 from . import cfg, kodimap, kodisync, log, manualmap, plexapi, plexmap, providers, rating, recent, ui
 
-WATCH, UNWATCH, RATE, UNRATE = 'Mark as Watched', 'Mark as Unwatched', 'Rate...', 'Remove rating'
+WATCH, UNWATCH, RATE, IMDB_RATE, UNRATE = 'Mark as Watched', 'Mark as Unwatched', 'Rate...', 'IMDb rating', 'Remove rating'
 
 
 def _targets(check=None):
@@ -261,10 +261,17 @@ def rate(entry, library):
     ok = rating.submit(ref, value, manualmap.label(entry), targets, when=when) if targets else False
     kodi = _apply_kodi(entry, 'rate', library, rating=value)
     plex_done, plex_failed = _apply_plex(entry, 'rate', rating=value, when=when)
+    imdb = rating.show_imdb(ref, manualmap.label(entry), value) if rating.imdb_enabled() else False
     if plex_failed:
         ui.notify('Could not rate on {}'.format(', '.join(plex_failed)), error=True)
-    if not ok and not kodi and not plex_done:
+    if not ok and not kodi and not plex_done and not imdb:
         ui.notify('Could not save the rating', error=True)
+
+
+def rate_imdb(entry, library):
+    ref = manualmap.ref(entry)
+    if ref:
+        rating.show_imdb(ref, manualmap.label(entry), notify_missing=True)
 
 
 def unrate(entry, library):
@@ -299,13 +306,18 @@ def edit_recent():
     if index is None or index < 0:
         return
     entry = data[kind][index]
-    actions = [WATCH, UNWATCH] + ([RATE, UNRATE] if _can_rate(entry) else [])
+    actions = [WATCH, UNWATCH]
+    if _can_rate(entry):
+        actions.append(RATE)
+        if rating.imdb_enabled():
+            actions.append(IMDB_RATE)
+        actions.append(UNRATE)
     chosen = dialog.select(manualmap.label(entry), actions)
     if chosen is None or chosen < 0:
         return
     library = kodisync.read_library()
     try:
-        {WATCH: mark_watched, UNWATCH: mark_unwatched, RATE: rate, UNRATE: unrate}[actions[chosen]](entry, library)
+        {WATCH: mark_watched, UNWATCH: mark_unwatched, RATE: rate, IMDB_RATE: rate_imdb, UNRATE: unrate}[actions[chosen]](entry, library)
     except Exception as e:                                      # never leave the user with a silent failure
         log.error('manual edit failed: {!r}'.format(e))
         ui.notify('The change failed: {}'.format(e), error=True)

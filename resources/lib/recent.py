@@ -51,8 +51,10 @@ def entries_for_ref(ref, ts, progress):
         base['native'] = native
     if ref['kind'] == 'movie':
         return [dict(base, kind='movie')]
-    return [dict(base, kind='show'), dict(base, kind='season', season=ref['season']),
-            dict(base, kind='episode', season=ref['season'], episode=ref['episode'])]
+    ep = dict(base, kind='episode', season=ref['season'], episode=ref['episode'])
+    if ref.get('episode_imdb'):
+        ep['episode_imdb'] = ref['episode_imdb']
+    return [dict(base, kind='show'), dict(base, kind='season', season=ref['season']), ep]
 
 
 def add(entries):
