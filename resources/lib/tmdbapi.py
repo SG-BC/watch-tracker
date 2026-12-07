@@ -15,7 +15,7 @@ import os
 import threading
 import time
 
-from . import auth, cache, cfg, log, net
+from . import auth, cache, cfg, log, net, parsing, syncmap
 
 BASE = 'https://api.themoviedb.org'
 APPROVE_PAGE = 'https://www.themoviedb.org/auth/access?request_token={}'
@@ -198,7 +198,52 @@ def tmdb_id(kind, ids):
     return None
 
 
-# ------------------------------------------------------------------------------ ratings
+ANIMATION_GENRE = 16
+ANIME_LANGS = frozenset({'ja', 'zh', 'ko'})
+
+
+def is_anime_row(row):
+    """True when a TMDB movie/show row has Animation genre (16) and East Asian country or language (or neither)."""
+    if ANIMATION_GENRE not in (row.get('genre_ids') or ()):
+        return False
+    country = row.get('country') or ()
+    lang = str(row.get('lang') or '').lower()
+    if country and syncmap.is_anime(['animation'], country):
+        return True
+    if lang:
+        return lang in ANIME_LANGS
+    return not country
+
+
+def search_anime_id(kind, title, year):
+    """Search TMDB for an anime movie ('movie') or show ('tv') by exact normalized title + year + Animation genre (16).
+    Cached on disk; returns int TMDB id or None."""
+    if not (title and year):
+        return None
+    ckey = 'tmdb|anime|{}|{}|{}'.format(kind, parsing.normalize(title), year)
+    hit = cache.get(ckey)
+    if hit is None:
+        params = {'query': title, 'year' if kind == 'movie' else 'first_air_date_year': year}
+        res = request(3, 'GET', '/search/' + kind, params=params)
+        if not res.ok:
+            return None
+        wanted = parsing.normalize(title)
+        hit = {}
+        for r in res.body.get('results') or []:
+            if not isinstance(r, dict) or not r.get('id'):
+                continue
+            if ANIMATION_GENRE not in (r.get('genre_ids') or ()):
+                continue
+            date = str(r.get('release_date' if kind == 'movie' else 'first_air_date') or '')[:4]
+            if not date.isdigit() or int(date) != int(year):
+                continue
+            names = {parsing.normalize(n) for n in (r.get('title'), r.get('original_title'), r.get('name'), r.get('original_name')) if n}
+            if wanted in names:
+                hit = {'id': int(r['id'])}
+                break
+        cache.put(ckey, hit)
+        log.debug('tmdb anime search {} "{}" ({}) -> {}'.format(kind, title, year, hit or 'no match'))
+    return int(hit['id']) if hit.get('id') else None
 def rating_path(kind, tmdb, season=None, episode=None):
     if kind == 'movie':
         return '/movie/{}/rating'.format(tmdb)
@@ -280,7 +325,9 @@ def read_rated(kind):
             continue
         year = str(row.get('release_date') or row.get('first_air_date') or '')[:4]
         out.append({'id': int(row['id']), 'title': row.get('title') or row.get('name') or '',
-                    'year': int(year) if year.isdigit() else None, 'rating': score, 'rated_at': mine.get('created_at')})
+                    'year': int(year) if year.isdigit() else None, 'rating': score, 'rated_at': mine.get('created_at'),
+                    'genre_ids': row.get('genre_ids') or [], 'lang': str(row.get('original_language') or '').lower(),
+                    'country': row.get('origin_country') or []})
     return out
 
 

@@ -322,12 +322,12 @@ def _read_anilist(ui, state, key):
     return history, ratings, {}
 
 
-def _read_tmdb(ui, state, key):
+def _read_tmdb(ui, state, key, anime_only=False):
     """-> ({}, ratings, snapshot): every TMDB rating (TMDB keeps no watch history and has no change stamp, so it is read whole)."""
     tm = _need('tmdb')
     ui.update(5, 'Reading your TMDB ratings...')
     try:
-        ratings = tm.read_ratings()
+        ratings = tm.read_ratings(anime_only=anime_only)
     except RuntimeError as e:
         raise sync.SyncError('Could not read TMDB ({}). Try again.'.format(e))
     return {}, ratings, {}
@@ -380,12 +380,38 @@ def _resolve_for_mdblist(ui, history, ratings, totals, unmatched, base=35, span=
                 log.debug('not matched on MDBList ({}s): {}'.format(kind, label))
 
 
+def _resolve_for_tmdb(ui, ratings, base=30, span=25):
+    """Attach a TMDB/IMDb/TVDB id to AniList rated items before pushing to TMDB: Simkl bridge first (when logged in),
+    else TMDB's cached exact title + year + Animation genre search."""
+    from . import tmdbapi
+    sim = providers.get('simkl')
+    items = [(kind, it) for key, kind in (('movies', 'movie'), ('shows', 'show')) for it in ratings.get(key) or []]
+    ctx = net.sync_ctx()
+    for i, (kind, it) in enumerate(items, 1):
+        net.check_cancel()
+        if ctx:
+            ctx.update(base + int(span * i / max(1, len(items))),
+                       'Matching items for TMDB: {:,} / {:,}'.format(i, len(items)))
+        ids = it.get('ids') or {}
+        if ids.get('tmdb') or ids.get('imdb') or (kind != 'movie' and ids.get('tvdb')):
+            continue
+        if sim.logged_in():
+            bridged = parsing.normalize_ids(sim.resolve_ids(kind, ids), kind)
+            if bridged:
+                it['ids'] = dict(ids, **bridged)
+                continue
+        if it.get('title') and it.get('year'):
+            found = tmdbapi.search_anime_id('movie' if kind == 'movie' else 'tv', it['title'], it['year'])
+            if found:
+                it['ids'] = dict(ids, tmdb=found)
+
+
 def from_service(ui, dry, src, dst):
-    """WeTrakr / AniList -> Kodi or another service (add-only)."""
+    """WeTrakr / AniList / TMDB -> Kodi or another service (add-only)."""
     state = load_state()
     key = 'from_{}_to_{}'.format(src, dst)
     with net.sync_scope(ui) as ctx:
-        read = READERS[src](ui, state, key)
+        read = _read_tmdb(ui, state, key, anime_only=(dst == 'anilist')) if src == 'tmdb' else READERS[src](ui, state, key)
         if read is None:
             return {'unchanged': True, 'src': src}
         history, ratings, snapshot = read
@@ -404,6 +430,9 @@ def from_service(ui, dry, src, dst):
             if src == 'anilist' and dst == 'mdblist':
                 _resolve_for_mdblist(ui, history, ratings, totals, unmatched, base=30, span=35)
                 push_base = 65
+            elif src == 'anilist' and dst == 'tmdb':
+                _resolve_for_tmdb(ui, ratings, base=30, span=25)
+                push_base = 55
             _push(ui, _need(dst), history, ratings, totals, unmatched, push_base)
         if not dry:
             state[key] = snapshot

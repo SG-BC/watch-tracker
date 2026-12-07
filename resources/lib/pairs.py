@@ -76,16 +76,18 @@ RUNNERS = {
     ('plex', 'simkl'): _from_plex('simkl'),
     ('plex', 'wetrakr'): _from_plex('wetrakr'),
     ('plex', 'anilist'): _from_plex('anilist'),
-    # TMDB keeps ratings only: written to from every place that has ratings, read from into all of them. Not AniList (no TMDB ids there).
+    # TMDB keeps ratings only: written to from every place that has ratings, read from into all of them.
     ('kodi', 'tmdb'): _kodi_to('tmdb'),
     ('simkl', 'tmdb'): _simkl_to('tmdb'),
     ('mdblist', 'tmdb'): _mdblist_to('tmdb'),
     ('wetrakr', 'tmdb'): _from('wetrakr', 'tmdb'),
+    ('anilist', 'tmdb'): _from('anilist', 'tmdb'),
     ('plex', 'tmdb'): _from_plex('tmdb'),
     ('tmdb', 'kodi'): _from('tmdb', 'kodi'),
     ('tmdb', 'simkl'): _from('tmdb', 'simkl'),
     ('tmdb', 'mdblist'): _from('tmdb', 'mdblist'),
     ('tmdb', 'wetrakr'): _from('tmdb', 'wetrakr'),
+    ('tmdb', 'anilist'): _from('tmdb', 'anilist'),
     ('tmdb', 'plex'): _to_plex('tmdb'),
 }
 

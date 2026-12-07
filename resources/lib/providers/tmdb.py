@@ -96,21 +96,25 @@ class TMDB(Provider):
         return net.Result(status=200, body={'deleted': removed, 'not_found': not_found})
 
     # ------------------------------------------------------------------ sync: TMDB -> others
-    def read_ratings(self):
+    def read_ratings(self, anime_only=False):
         """Every rating on TMDB -> a Simkl-shaped ratings payload: whole numbers (half up), the date of each movie / show rating
         when TMDB gives it. Episode ratings come as a show entry with its seasons. Raises RuntimeError."""
         movies, shows = [], []
         for rows, kind, out in ((tmdbapi.read_rated('movie'), 'movie', movies), (tmdbapi.read_rated('tv'), 'show', shows)):
             for row in rows:
+                if anime_only and not tmdbapi.is_anime_row(row):
+                    continue
                 item = syncmap.media({'title': row['title'], 'year': row['year'], 'ids': {'tmdb': row['id']}}, kind)
                 stamp = syncmap.normalize_ts(row['rated_at']) if row.get('rated_at') else None
                 if item:
                     out.append(dict(item, rating=row['rating'], **({'rated_at': stamp} if stamp else {})))
-        try:
-            episodes = tmdbapi.read_rated_episodes() or []
-        except RuntimeError as e:
-            log.debug('tmdb: episode ratings not read ({})'.format(e))
-            episodes = []
+        episodes = []
+        if not anime_only:
+            try:
+                episodes = tmdbapi.read_rated_episodes() or []
+            except RuntimeError as e:
+                log.debug('tmdb: episode ratings not read ({})'.format(e))
+                episodes = []
         by_show = {}
         for row in episodes:
             by_show.setdefault(row['show'], {}).setdefault(row['season'], []).append({'number': row['episode'], 'rating': row['rating']})
