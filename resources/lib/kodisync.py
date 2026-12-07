@@ -146,7 +146,7 @@ def summary_to_simkl(results, dry=False):
 
 
 # ------------------------------------------------------------------------------ Simkl -> Kodi / MDBList
-def _read_simkl(ui, state, state_key):
+def _read_simkl(ui, state, state_key, anime_only=False):
     """-> (rows, activities, date_from) or None when Simkl has nothing new since the last run."""
     sim = _need('simkl')
     snapshot = state.get(state_key) or {}
@@ -156,11 +156,14 @@ def _read_simkl(ui, state, state_key):
         raise sync.SyncError('Simkl login is missing or expired. Log in again in the settings.')
     if not act.ok or not isinstance(act.body, dict):
         raise sync.SyncError('Could not read Simkl activity (HTTP {}). Try again.'.format(act.status))
+    if anime_only and snapshot.get('anime') and act.body.get('anime') == snapshot.get('anime'):
+        return None
     if snapshot.get('all') and act.body.get('all') == snapshot.get('all'):
         return None
     date_from = snapshot.get('all')
+    lists = [x for x in LISTS if x[1] == 'anime'] if anime_only else LISTS
     rows = []
-    for i, (kind, type_, status) in enumerate(LISTS):
+    for i, (kind, type_, status) in enumerate(lists):
         if ui.cancelled():
             raise sync.Cancelled()
         params = dict(EXTRA.get(status, {}))
@@ -173,7 +176,7 @@ def _read_simkl(ui, state, state_key):
             raise sync.SyncError('Could not read Simkl ({} {}: HTTP {}). Try again.'.format(type_, status, res.status))
         body = res.body if isinstance(res.body, dict) else {}
         rows += [(kind, status, r) for r in (body.get(type_) or [])]
-        ui.update(5 + int(35 * (i + 1) / len(LISTS)), 'Reading Simkl: {} {}'.format(type_, status))
+        ui.update(5 + int(35 * (i + 1) / len(lists)), 'Reading Simkl: {} {}'.format(type_, status))
     return rows, act.body, date_from
 
 
@@ -202,7 +205,7 @@ def simkl_to_service(ui, dry, name):
     state = load_state()
     key = 'simkl_to_' + name
     with net.sync_scope(ui):
-        read = _read_simkl(ui, state, key)
+        read = _read_simkl(ui, state, key, anime_only=(name == 'anilist'))
         if read is None:
             return {'unchanged': True}
         rows, activities, date_from = read

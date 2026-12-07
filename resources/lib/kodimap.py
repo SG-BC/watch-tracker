@@ -268,7 +268,10 @@ def simkl_rows_to_neutral(rows, stats):
     for kind, status, row in rows:
         if not isinstance(row, dict):
             continue
-        item = syncmap.media(row.get('movie') if kind == 'movie' else (row.get('show') or row.get('anime')), kind)
+        obj = row.get('movie') if kind == 'movie' else (row.get('show') or row.get('anime'))
+        if kind != 'movie' and str(row.get('anime_type') or (obj or {}).get('anime_type') or '').lower() == 'movie':
+            kind = 'movie'
+        item = syncmap.media(obj, kind)
         if item is None:
             stats['unmatched'] += 1
             continue
