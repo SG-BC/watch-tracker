@@ -72,9 +72,9 @@ def read_library(server, libraries, history_since=None, history=False):
 def _read_source(ui, dry, src):
     """-> (rows for kodimap.simkl_to_kodi, commit()) or (None, None) when the source has nothing new."""
     if src == 'mdblist':
-        results = sync.run(ui, dry=dry, dest='plex')          # keeps its own progress (sync_state_plex.json)
+        results = sync.run(ui, dry=dry, dest='plex', defer_save=True)          # saved only after Plex succeeds
         history, ratings = results.pop('collected')
-        return kodimap.neutral_to_rows(history, ratings), lambda: None
+        return kodimap.neutral_to_rows(history, ratings), results.pop('commit')
     state = kodisync.load_state()
     key = '{}_to_plex'.format(src)
     if src == 'simkl':
@@ -164,8 +164,7 @@ def summary_to_plex(results, dry=False):
     if watched:
         lines.append('Plex keeps no watch dates: items marked watched are dated today. Ratings keep their date.')
     if results['skipped'] and not dry:
-        lines.append('Run the sync again when the skipped servers are back.' if results.get('src') != 'mdblist' else
-                     'MDBList remembers what it sent: use "Re-sync everything" once the skipped servers are back.')
+        lines.append('Run the sync again when the skipped servers are back.')
     lines.append('Nothing was changed.' if dry else 'Nothing was un-watched or overwritten.')
     return '\n'.join(lines)
 

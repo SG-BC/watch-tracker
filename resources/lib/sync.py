@@ -185,8 +185,8 @@ def _sample(label, page):
 
 
 class _Run:
-    def __init__(self, ui, dry, dest='simkl'):
-        self.ui, self.dry, self.dest_name = ui, dry, dest
+    def __init__(self, ui, dry, dest='simkl', defer_save=False):
+        self.ui, self.dry, self.dest_name, self.defer_save = ui, dry, dest, defer_save
         self.mdb = providers.get('mdblist')
         self.sim = providers.get('simkl') if dest == 'simkl' else Collector()      # the destination writer
         self.state = {} if dry else load_state(dest)
@@ -195,6 +195,10 @@ class _Run:
         self.started = utc_now()
 
     def save(self):
+        if not self.dry and not self.defer_save:
+            save_state(self.state, self.dest_name)
+
+    def commit(self):
         if not self.dry:
             save_state(self.state, self.dest_name)
 
@@ -339,17 +343,18 @@ class _Run:
         self.state['batch'] = min(history_push.batch, lists_push.batch, ratings_push.batch, self.state.get('batch', START_BATCH))
 
 
-def run(ui, dry=False, dest='simkl'):
+def run(ui, dry=False, dest='simkl', defer_save=False):
     """ui needs: update(percent, text) and cancelled(). dest: 'simkl', or a collecting destination ('kodi', 'plex',
     'wetrakr', 'anilist': what would be sent is returned in 'collected').
     dry=True (the preview): reads MDBList only -- nothing is written and nothing is saved.
+    defer_save=True: do not write sync state during reading; return a 'commit' callable to save after writing succeeds.
     Returns {'history','ratings','totals'} Counters (+ 'collected' for Kodi)."""
     if not providers.get('mdblist').logged_in():
         raise SyncError('Log in to MDBList in the settings first.')
     if dest == 'simkl' and not dry and not providers.get('simkl').logged_in():
         raise SyncError('Log in to Simkl in the settings first.')
     with net.sync_scope(ui):
-        job = _Run(ui, dry, dest)
+        job = _Run(ui, dry, dest, defer_save=defer_save)
         try:
             index = job.plays()
             job.items(index)
@@ -360,6 +365,8 @@ def run(ui, dry=False, dest='simkl'):
             raise
     if dest != 'simkl':
         job.results['collected'] = (job.sim.history, job.sim.ratings)
+    if defer_save:
+        job.results['commit'] = job.commit
     if dest != 'simkl':      # the pair's own summary is logged by pairs.run; this adds what MDBList held
         log.debug('mdblist read {} | {}'.format('preview' if dry else 'sync',
                                                summary(job.results, dry, dest_label(dest)).replace('\n', ' | ')))

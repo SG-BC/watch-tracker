@@ -275,11 +275,13 @@ def _counts(history, ratings):
 def mdblist_to_service(ui, dry, name):
     dest = providers.get(name) if dry else _need(name)
     with net.sync_scope(ui):
-        results = sync.run(ui, dry=dry, dest=name)
+        results = sync.run(ui, dry=dry, dest=name, defer_save=True)
         history, ratings = results.pop('collected')
+        commit = results.pop('commit')
         totals, unmatched = Counter(), []
         if not dry:
             _push(ui, dest, history, ratings, totals, unmatched, 50)
+            commit()
     return {'stats': _counts(history, ratings), 'totals': totals, 'unmatched': unmatched}
 
 
@@ -383,14 +385,17 @@ def summary_from_simkl(results, dry=False):
 # ------------------------------------------------------------------------------ MDBList -> Kodi (collected by sync.run)
 def mdblist_to_kodi(ui, dry=False):
     with net.sync_scope(ui) as ctx:
-        results = sync.run(ui, dry=dry, dest='kodi')
+        results = sync.run(ui, dry=dry, dest='kodi', defer_save=True)
         history, ratings = results.pop('collected')
+        commit = results.pop('commit')
         ctx.update(55, 'Reading the Kodi library...')
         movies, shows, episodes = read_library()
         stats = Counter()
         updates = kodimap.simkl_to_kodi(kodimap.neutral_to_rows(history, ratings),
                                         kodimap.KodiIndex(movies, shows, episodes), stats)
         applied = 0 if dry else apply_to_kodi(ui, updates, stats, base=60, span=40)
+        if not dry:
+            commit()
     return {'sync': results, 'stats': stats, 'updates': len(updates), 'applied': applied, 'empty': not (movies or episodes)}
 
 

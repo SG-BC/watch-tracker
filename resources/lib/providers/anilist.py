@@ -14,8 +14,10 @@ from .. import cache, cfg, log, net, parsing, status, syncmap, ui
 from .base import Provider
 
 MIN_INTERVAL = 1.1
+MAX_RETRY_WAIT = 90
 _pace_lock = threading.Lock()
 _last_call = [0.0]
+_adapt_interval = [0.0]
 
 SHOW_FORMATS = ('TV', 'TV_SHORT', 'ONA')
 
@@ -35,10 +37,39 @@ M_DELETE = 'mutation($id:Int){DeleteMediaListEntry(id:$id){deleted}}'
 
 def _pace():
     with _pace_lock:
-        wait = _last_call[0] + MIN_INTERVAL - time.time()
+        interval = max(MIN_INTERVAL, _adapt_interval[0]) if MIN_INTERVAL > 0 else 0.0
+        wait = _last_call[0] + interval - time.time()
         if wait > 0:
             net.sleep(wait)
         _last_call[0] = time.time()
+
+
+def _update_pace(headers):
+    """Adapt pacing to AniList's advertised per-minute limit (e.g. 30/min while degraded -> ~2.1 s)."""
+    try:
+        limit = int((headers or {}).get('x-ratelimit-limit') or 0)
+    except (TypeError, ValueError):
+        return
+    if limit > 0:
+        _adapt_interval[0] = 60.0 / limit + 0.1
+
+
+def _retry_wait(res):
+    """Seconds to wait after a 429, using Retry-After or X-RateLimit-Reset, clamped to MAX_RETRY_WAIT."""
+    headers = res.headers or {}
+    if headers.get('retry-after'):
+        try:
+            return max(1, min(MAX_RETRY_WAIT, int(headers['retry-after'])))
+        except (TypeError, ValueError):
+            pass
+    if headers.get('x-ratelimit-reset'):
+        try:
+            delta = int(float(headers['x-ratelimit-reset']) - time.time()) + 1
+            if delta > 0:
+                return max(1, min(MAX_RETRY_WAIT, delta))
+        except (TypeError, ValueError):
+            pass
+    return max(1, min(MAX_RETRY_WAIT, int(res.retry_after or 60)))
 
 
 def _epoch(when):
@@ -81,11 +112,19 @@ class AniList(Provider):
         _pace()
 
     def _gql(self, query, variables=None):
-        res = self._call_authed('POST', '', json_data={'query': query, 'variables': variables or {}})
-        errors = res.body.get('errors') if isinstance(res.body, dict) else None
-        if res.ok and errors:                       # HTTP 200 can still carry errors
-            res.status = int((errors[0] or {}).get('status') or 400)
-            log.debug('anilist error: {}'.format(str((errors[0] or {}).get('message'))[:120]))
+        for attempt in (1, 2):
+            res = self._call_authed('POST', '', json_data={'query': query, 'variables': variables or {}})
+            _update_pace(res.headers)
+            errors = res.body.get('errors') if isinstance(res.body, dict) else None
+            if res.ok and errors:                       # HTTP 200 can still carry errors
+                res.status = int((errors[0] or {}).get('status') or 400)
+                log.debug('anilist error: {}'.format(str((errors[0] or {}).get('message'))[:120]))
+            if res.status == 429 and attempt == 1 and net.sync_active():
+                wait = _retry_wait(res)
+                log.debug('anilist rate limit: waiting {}s before retry'.format(wait))
+                net.sleep(wait, on_tick=lambda sec: net.sync_note('AniList rate limit: waiting {}s...'.format(sec)))
+                continue
+            return res
         return res
 
     @staticmethod
@@ -118,11 +157,11 @@ class AniList(Provider):
             return False                    # an AniList entry is one season; only the first can be matched safely
         return self._usable(ref)
 
-    def media_id(self, kind, title, year, ids):
-        """AniList media id, or None when the item cannot be matched safely."""
+    def _resolve(self, kind, title, year, ids):
+        """-> (AniList media id or None, error Result or None). Never caches or swallows HTTP/rate-limit errors."""
         ids = ids or {}
         if ids.get('anilist'):
-            return int(ids['anilist'])
+            return int(ids['anilist']), None
         if ids.get('mal'):
             key = 'anilist|mal|{}'.format(ids['mal'])
             hit = cache.get(key)
@@ -131,21 +170,21 @@ class AniList(Provider):
                 if res.status == 404:
                     hit = {}
                 elif not res.ok:
-                    return None
+                    return None, res
                 else:
                     found = (self._data(res).get('Media') or {}).get('id')
                     hit = {'id': found} if found else {}
                 cache.put(key, hit)
             if hit.get('id'):
-                return int(hit['id'])
+                return int(hit['id']), None
         if not (title and year):
-            return None
+            return None, None
         key = 'anilist|{}|{}|{}'.format(kind, parsing.normalize(title), year)
         hit = cache.get(key)
         if hit is None:
             res = self._gql(Q_SEARCH, {'s': title})
             if not res.ok:
-                return None
+                return None, res
             hit = {}
             wanted = parsing.normalize(title)
             for m in (self._data(res).get('Page') or {}).get('media') or []:
@@ -159,7 +198,11 @@ class AniList(Provider):
                     break
             cache.put(key, hit)
             log.debug('anilist title search {} "{}" ({}) -> {}'.format(kind, title, year, hit or 'no match'))
-        return int(hit['id']) if hit.get('id') else None
+        return (int(hit['id']) if hit.get('id') else None), None
+
+    def media_id(self, kind, title, year, ids):
+        """AniList media id, or None when the item cannot be matched safely."""
+        return self._resolve(kind, title, year, ids)[0]
 
     # ------------------------------------------------------------------ writing one entry
     def _apply(self, media_id, progress=None, when=None, score=None):
@@ -204,7 +247,9 @@ class AniList(Provider):
 
     def _watched(self, ref, when):
         kind = 'movie' if ref['kind'] == 'movie' else 'show'
-        media_id = self.media_id(kind, ref.get('title'), ref.get('year'), ref.get('ids'))
+        media_id, err = self._resolve(kind, ref.get('title'), ref.get('year'), ref.get('ids'))
+        if err is not None:
+            return err
         if media_id is None:
             log.debug('anilist: no safe match for this item -> not written')
             return self._skipped()
@@ -230,7 +275,9 @@ class AniList(Provider):
 
     def rate(self, ref, value, when=None):
         kind = 'movie' if ref['kind'] == 'movie' else 'show'
-        media_id = self.media_id(kind, ref.get('title'), ref.get('year'), ref.get('ids'))
+        media_id, err = self._resolve(kind, ref.get('title'), ref.get('year'), ref.get('ids'))
+        if err is not None:
+            return err
         if media_id is None:
             return self._skipped()
         return self._apply(media_id, score=int(value) * 10)
@@ -243,7 +290,9 @@ class AniList(Provider):
             for it in payload.get(key) or []:
                 net.check_cancel()
                 units = syncmap.count_events({key: [it]})
-                media_id = self.media_id(kind, it.get('title'), it.get('year'), it.get('ids'))
+                media_id, err = self._resolve(kind, it.get('title'), it.get('year'), it.get('ids'))
+                if err is not None:
+                    return err
                 if media_id is None:
                     not_found[key].append(it)
                     net.sync_step(units)
