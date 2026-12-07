@@ -71,8 +71,8 @@ def _library(method, key, props):
 
 
 def read_library():
-    movies = _library('VideoLibrary.GetMovies', 'movies', ['title', 'year', 'playcount', 'lastplayed', 'userrating', 'uniqueid', 'imdbnumber'])
-    shows = _library('VideoLibrary.GetTVShows', 'tvshows', ['title', 'year', 'userrating', 'uniqueid', 'imdbnumber'])
+    movies = _library('VideoLibrary.GetMovies', 'movies', ['title', 'year', 'playcount', 'lastplayed', 'userrating', 'uniqueid', 'imdbnumber', 'genre', 'country'])
+    shows = _library('VideoLibrary.GetTVShows', 'tvshows', ['title', 'year', 'userrating', 'uniqueid', 'imdbnumber', 'genre', 'country'])
     episodes = _library('VideoLibrary.GetEpisodes', 'episodes', ['tvshowid', 'season', 'episode', 'playcount', 'lastplayed', 'userrating'])
     return movies, shows, episodes
 
@@ -108,6 +108,11 @@ def to_service(ui, dry, name):
     with net.sync_scope(ui) as ctx:
         ctx.update(5, 'Reading the Kodi library...')
         movies, shows, episodes = read_library()
+        if name == 'anilist':
+            movies = [m for m in movies if syncmap.is_anime(m.get('genre'), m.get('country'), m.get('uniqueid'))]
+            shows = [s for s in shows if syncmap.is_anime(s.get('genre'), s.get('country'), s.get('uniqueid'))]
+            keep = {s.get('tvshowid') for s in shows}
+            episodes = [e for e in episodes if e.get('tvshowid') in keep]
         stats, totals, unmatched = Counter(), Counter(), []
         history, ratings = kodimap.kodi_to_simkl(movies, shows, episodes, since, stats)
         if not dry:

@@ -15,6 +15,67 @@ except ImportError:        # imported as a top-level module by the unit tests
 
 SIMKL_KEYS = {'movie': ('imdb', 'tmdb'), 'show': ('imdb', 'tmdb', 'tvdb')}
 ANIME_KEYS = ('anilist', 'mal')
+EAST_ASIAN_COUNTRIES = frozenset({
+    'jp', 'jpn', 'japan',
+    'cn', 'chn', 'china', "people's republic of china",
+    'kr', 'kor', 'korea', 'south korea', 'republic of korea',
+    'tw', 'twn', 'taiwan',
+    'hk', 'hkg', 'hong kong',
+})
+
+
+def _genre_names(raw):
+    if not raw:
+        return set()
+    if isinstance(raw, str):
+        parts = raw.split(',')
+    elif isinstance(raw, (list, tuple, set)):
+        parts = []
+        for g in raw:
+            if isinstance(g, dict):
+                parts.extend(str(g.get(k) or '') for k in ('title', 'name', 'slug', 'id'))
+            elif g is not None:
+                parts.append(str(g))
+    else:
+        return set()
+    return {p.strip().lower() for p in parts if p and p.strip()}
+
+
+def _country_names(raw):
+    if not raw:
+        return set()
+    if isinstance(raw, str):
+        parts = raw.split(',')
+    elif isinstance(raw, (list, tuple, set)):
+        parts = [str(c) for c in raw if c]
+    else:
+        return set()
+    return {p.strip().lower() for p in parts if p and p.strip()}
+
+
+def is_anime(genres, country=None, ids=None):
+    """True for an item carrying an anime id, an 'anime' genre, or 'animation' with an East Asian (or missing) country."""
+    if ids and (ids.get('anilist') or ids.get('mal')):
+        return True
+    g = _genre_names(genres)
+    if 'anime' in g:
+        return True
+    if 'animation' not in g:
+        return False
+    c = _country_names(country)
+    return not c or bool(c & EAST_ASIAN_COUNTRIES)
+
+
+def filter_payload(payload, movie_tokens, show_tokens):
+    """Keep only movies/shows whose tokens match the allowed sets (or that carry anilist/mal ids)."""
+    out = {}
+    for key, allowed in (('movies', movie_tokens), ('shows', show_tokens)):
+        kept = [it for it in payload.get(key) or []
+                if (it.get('ids') or {}).get('anilist') or (it.get('ids') or {}).get('mal')
+                or (item_tokens(it) & allowed)]
+        if kept:
+            out[key] = kept
+    return out
 
 
 def round_half_up(value):

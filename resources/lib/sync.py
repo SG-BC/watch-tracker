@@ -191,8 +191,34 @@ class _Run:
         self.sim = providers.get('simkl') if dest == 'simkl' else Collector()      # the destination writer
         self.state = {} if dry else load_state(dest)
         self.results = {'history': Counter(), 'ratings': Counter(), 'totals': Counter(), 'unmatched': []}
+        self.anime_movies, self.anime_shows = set(), set()
         self.ctx = None
         self.started = utc_now()
+
+    def _note_anime(self, page):
+        for key, field, kind, bucket in (('movies', 'movie', 'movie', self.anime_movies),
+                                         ('shows', 'show', 'show', self.anime_shows)):
+            for row in page.get(key) or []:
+                if not isinstance(row, dict):
+                    continue
+                obj = row.get(field) if isinstance(row.get(field), dict) else {}
+                genres = obj.get('genres') if obj.get('genres') is not None else row.get('genres')
+                country = obj.get('country') if obj.get('country') is not None else row.get('country')
+                item = syncmap.media(obj, kind)
+                if item and syncmap.is_anime(genres, country, item.get('ids')):
+                    bucket |= syncmap.item_tokens(item)
+        for row in page.get('episodes') or []:
+            if not isinstance(row, dict):
+                continue
+            ep = row.get('episode') if isinstance(row.get('episode'), dict) else row
+            obj = ep.get('show') or row.get('show')
+            if not isinstance(obj, dict):
+                continue
+            genres = obj.get('genres') if obj.get('genres') is not None else row.get('genres')
+            country = obj.get('country') if obj.get('country') is not None else row.get('country')
+            item = syncmap.media(obj, 'show')
+            if item and syncmap.is_anime(genres, country, item.get('ids')):
+                self.anime_shows |= syncmap.item_tokens(item)
 
     def save(self):
         if not self.dry and not self.defer_save:
@@ -242,11 +268,14 @@ class _Run:
         since, cursor, fetched = st.get('since'), None, 0
         index = syncmap.PlayIndex()
         stats = self.results['history']
+        extra = {'append': 'genres'} if self.dest_name == 'anilist' else {}
         for n in range(10000):
             self.check_cancel()
-            page = self.read_page(self.mdb.get_watched, cursor, since, plays=True)
+            page = self.read_page(self.mdb.get_watched, cursor, since, plays=True, **extra)
             if n == 0:
                 _sample('plays', page)
+            if self.dest_name == 'anilist':
+                self._note_anime(page)
             index.add_page(page, stats)
             fetched += sum(len(page.get(k) or []) for k in ('movies', 'episodes'))
             pagination = page.get('pagination') or {}
@@ -270,13 +299,16 @@ class _Run:
         pusher = self.pusher(self.sim.add_history if self.sim else None, 30, 0, 'Sending watch history to ' + self.sim.label)
         stats, ctx, fetched = self.results['history'], syncmap.Context(index), 0
         self.ctx = ctx
+        extra = {'append': 'genres'} if self.dest_name == 'anilist' else {}
         first = True
         while True:
             self.check_cancel()
-            page = self.read_page(self.mdb.get_watched, cursor, since)
+            page = self.read_page(self.mdb.get_watched, cursor, since, **extra)
             if first:
                 _sample('items', page)
                 first = False
+            if self.dest_name == 'anilist':
+                self._note_anime(page)
             rows = sum(len(page.get(k) or []) for k in ('movies', 'shows', 'seasons', 'episodes'))
             fetched += rows
             pagination = page.get('pagination') or {}
@@ -364,7 +396,11 @@ def run(ui, dry=False, dest='simkl', defer_save=False):
             job.save()
             raise
     if dest != 'simkl':
-        job.results['collected'] = (job.sim.history, job.sim.ratings)
+        hist, rat = job.sim.history, job.sim.ratings
+        if dest == 'anilist':
+            hist = syncmap.filter_payload(hist, job.anime_movies, job.anime_shows)
+            rat = syncmap.filter_payload(rat, job.anime_movies, job.anime_shows)
+        job.results['collected'] = (hist, rat)
     if defer_save:
         job.results['commit'] = job.commit
     if dest != 'simkl':      # the pair's own summary is logged by pairs.run; this adds what MDBList held

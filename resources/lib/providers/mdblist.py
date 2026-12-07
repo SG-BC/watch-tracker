@@ -192,7 +192,7 @@ class MDBList(Provider):
         return out
 
     # ------------------------------------------------------------------ sync reads (MDBList -> others)
-    def get_watched(self, cursor=None, since=None, limit=1000, plays=False):
+    def get_watched(self, cursor=None, since=None, limit=1000, plays=False, append=None):
         params = {'limit': limit}
         if plays:
             params['plays'] = 'all'     # one row per play, with that play's own date
@@ -200,6 +200,8 @@ class MDBList(Provider):
             params['cursor'] = cursor
         if since:
             params['since'] = since
+        if append:
+            params['append_to_response'] = append
         return self._request('GET', '/sync/watched', params=params)
 
     def get_ratings(self, cursor=None, since=None, limit=1000):
