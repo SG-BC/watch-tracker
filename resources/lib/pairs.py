@@ -65,7 +65,8 @@ RUNNERS = {
     ('wetrakr', 'anilist'): _from('wetrakr', 'anilist'),
     ('anilist', 'kodi'): _from('anilist', 'kodi'),
     ('anilist', 'simkl'): _from('anilist', 'simkl'),
-    ('anilist', 'wetrakr'): _from('anilist', 'wetrakr'),       # AniList -> MDBList is not offered: MDBList has no anime ids
+    ('anilist', 'wetrakr'): _from('anilist', 'wetrakr'),
+    ('anilist', 'mdblist'): _from('anilist', 'mdblist'),
     # Plex (the chosen servers and libraries): MDBList, Simkl and WeTrakr, both ways. Not AniList (Plex items carry
     # no AniList / MAL ids) and not Kodi (two libraries, not a tracking service).
     ('mdblist', 'plex'): _to_plex('mdblist'),

@@ -15,7 +15,7 @@ from collections import Counter
 
 import xbmc
 
-from . import cfg, kodimap, log, net, providers, sync, syncmap
+from . import cfg, kodimap, log, net, parsing, providers, sync, syncmap
 
 PAGE = 500
 # (kind, Simkl type, status): which lists hold watched items. 'completed' shows need no episode list.
@@ -336,6 +336,50 @@ def _read_tmdb(ui, state, key):
 READERS = {'wetrakr': _read_wetrakr, 'anilist': _read_anilist, 'tmdb': _read_tmdb}
 
 
+def _resolve_for_mdblist(ui, history, ratings, totals, unmatched, base=35, span=25):
+    """Attach imdb/tmdb/tvdb ids to AniList items before pushing to MDBList: Simkl bridge first (when logged in),
+    else MDBList's cached exact title + year search. Unresolved items are counted as not_found."""
+    mdb, sim = providers.get('mdblist'), providers.get('simkl')
+    items = []
+    for payload in (history, ratings):
+        for key, kind in (('movies', 'movie'), ('shows', 'show')):
+            for it in payload.get(key) or []:
+                items.append((kind, it))
+    seen_keys = {}
+    unique = []
+    for kind, it in items:
+        uk = (kind, syncmap.show_key(it))
+        if uk not in seen_keys:
+            seen_keys[uk] = None
+            unique.append((uk, kind, it))
+    ctx = net.sync_ctx()
+    for i, (uk, kind, it) in enumerate(unique, 1):
+        net.check_cancel()
+        if ctx:
+            ctx.update(base + int(span * i / max(1, len(unique))),
+                       'Matching items for MDBList: {:,} / {:,}'.format(i, len(unique)))
+        raw = it.get('ids') or {}
+        found = parsing.normalize_ids(raw, kind)
+        if not found and sim.logged_in():
+            found = parsing.normalize_ids(sim.resolve_ids(kind, raw), kind)
+        if not found and it.get('title') and it.get('year'):
+            found = mdb.search_ids(kind, it['title'], it['year'])
+        seen_keys[uk] = found
+    reported = set()
+    for kind, it in items:
+        uk = (kind, syncmap.show_key(it))
+        found = seen_keys.get(uk)
+        if found:
+            it['ids'] = dict(it.get('ids') or {}, **found)
+        elif uk not in reported:
+            reported.add(uk)
+            totals['not_found'] += 1
+            label = sync._label(it)
+            if len(unmatched) < 30:
+                unmatched.append(label)
+                log.debug('not matched on MDBList ({}s): {}'.format(kind, label))
+
+
 def from_service(ui, dry, src, dst):
     """WeTrakr / AniList -> Kodi or another service (add-only)."""
     state = load_state()
@@ -356,7 +400,11 @@ def from_service(ui, dry, src, dst):
             applied = 0 if dry else apply_to_kodi(ui, updates, stats)
             results = {'stats': stats, 'updates': len(updates), 'applied': applied, 'src': src, 'empty': not (movies or episodes)}
         elif not dry:
-            _push(ui, _need(dst), history, ratings, totals, unmatched, 45)
+            push_base = 45
+            if src == 'anilist' and dst == 'mdblist':
+                _resolve_for_mdblist(ui, history, ratings, totals, unmatched, base=30, span=35)
+                push_base = 65
+            _push(ui, _need(dst), history, ratings, totals, unmatched, push_base)
         if not dry:
             state[key] = snapshot
             save_state(state)
