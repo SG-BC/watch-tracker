@@ -197,6 +197,54 @@ class Simkl(Provider):
         found = re.search(r'/(?:tv|anime)/(\d+)', res.headers.get('location') or '')
         return int(found.group(1)) if found else None
 
+    def resolve_ids(self, kind, ids):
+        """Bridge external ids (anilist/mal <-> imdb/tmdb/tvdb) through Simkl /redirect + Cloudflare-cached detail
+        endpoint. Cached on disk; returns {} when Simkl is not logged in or cannot resolve."""
+        if not ids or not self.logged_in():
+            return {}
+        order = ('anilist', 'mal', 'imdb', 'tmdb') if kind == 'movie' else ('anilist', 'mal', 'imdb', 'tmdb', 'tvdb')
+        picked = next(((k, ids[k]) for k in order if ids.get(k)), None)
+        if not picked:
+            return {}
+        key, val = picked
+        ckey = 'simkl|bridge|{}|{}|{}'.format(kind, key, val)
+        cached = cache.get(ckey)
+        if cached is not None:
+            return dict(cached)
+        net.check_cancel()
+        params = {'to': 'simkl', key: val}
+        if key == 'tmdb':
+            params['type'] = 'movie' if kind == 'movie' else 'tv'
+        res = self._call_authed('GET', '/redirect', params=params, allow_redirects=False)
+        loc = res.headers.get('location') or ''
+        m = re.search(r'/(movies|tv|anime)/(\d+)', loc)
+        if not m:
+            if res.ok or res.status == 404:
+                cache.put(ckey, {})
+            return {}
+        cat, sid = m.group(1), int(m.group(2))
+        net.check_cancel()
+        detail = self._catalog('/{}/{}'.format(cat, sid))
+        if not detail.ok:
+            if detail.status == 404:
+                cache.put(ckey, {})
+            return {}
+        raw = detail.body.get('ids') if isinstance(detail.body, dict) else {}
+        found = {}
+        if isinstance(raw, dict):
+            norm = parsing.normalize_ids(raw, 'movie' if kind == 'movie' else 'show')
+            keep = ('imdb', 'tmdb') if kind == 'movie' else ('imdb', 'tmdb', 'tvdb')
+            for k in keep:
+                if norm.get(k):
+                    found[k] = norm[k]
+            for k in ('anilist', 'mal'):
+                v = raw.get(k)
+                if v not in (None, '', 0, '0') and str(v).isdigit():
+                    found[k] = int(v)
+        cache.put(ckey, found)
+        log.debug('simkl bridge {} {}={} -> {}'.format(kind, key, val, found or 'no ids'))
+        return dict(found)
+
     @staticmethod
     def _aired(rows, anime=False):
         out = set()

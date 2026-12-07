@@ -157,26 +157,39 @@ class AniList(Provider):
             return False                    # an AniList entry is one season; only the first can be matched safely
         return self._usable(ref)
 
+    def _resolve_mal(self, mal_id):
+        key = 'anilist|mal|{}'.format(mal_id)
+        hit = cache.get(key)
+        if hit is None:
+            res = self._gql(Q_MAL, {'mal': int(mal_id)})
+            if res.status == 404:
+                hit = {}
+            elif not res.ok:
+                return None, res
+            else:
+                found = (self._data(res).get('Media') or {}).get('id')
+                hit = {'id': found} if found else {}
+            cache.put(key, hit)
+        return (int(hit['id']) if hit.get('id') else None), None
+
     def _resolve(self, kind, title, year, ids):
         """-> (AniList media id or None, error Result or None). Never caches or swallows HTTP/rate-limit errors."""
         ids = ids or {}
         if ids.get('anilist'):
             return int(ids['anilist']), None
         if ids.get('mal'):
-            key = 'anilist|mal|{}'.format(ids['mal'])
-            hit = cache.get(key)
-            if hit is None:
-                res = self._gql(Q_MAL, {'mal': int(ids['mal'])})
-                if res.status == 404:
-                    hit = {}
-                elif not res.ok:
-                    return None, res
-                else:
-                    found = (self._data(res).get('Media') or {}).get('id')
-                    hit = {'id': found} if found else {}
-                cache.put(key, hit)
-            if hit.get('id'):
-                return int(hit['id']), None
+            found, err = self._resolve_mal(ids['mal'])
+            if found or err is not None:
+                return found, err
+        if any(ids.get(k) for k in ('imdb', 'tmdb', 'tvdb')):
+            from . import simkl as simkl_mod
+            bridged = simkl_mod.PROVIDER.resolve_ids(kind, ids)
+            if bridged.get('anilist'):
+                return int(bridged['anilist']), None
+            if bridged.get('mal'):
+                found, err = self._resolve_mal(bridged['mal'])
+                if found or err is not None:
+                    return found, err
         if not (title and year):
             return None, None
         key = 'anilist|{}|{}|{}'.format(kind, parsing.normalize(title), year)
