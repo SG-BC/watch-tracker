@@ -306,3 +306,15 @@ msgstr ""
 msgctxt "#30265"
 msgid "Rate the title on IMDb from your phone after you pick a rating."
 msgstr ""
+
+msgctxt "#30266"
+msgid "Updates"
+msgstr ""
+
+msgctxt "#30267"
+msgid "Get updates..."
+msgstr ""
+
+msgctxt "#30268"
+msgid "Open the latest release page on your phone or in a browser."
+msgstr ""

@@ -1,9 +1,42 @@
 """Entry point for the settings buttons: RunScript(service.watch.tracker, <action>[, <service>])."""
 import sys
+import webbrowser
 
+import xbmc
 import xbmcgui
 
-from resources.lib import cache, cfg, log, logshare, ui
+from resources.lib import cache, cfg, log, logshare, qrwindow, ui
+
+RELEASES_URL = 'https://github.com/SG-BC/watch-tracker/releases/latest'
+
+
+def _open_url(url):
+    """Open `url` in the device's browser (Android intent or desktop webbrowser). -> True when opened."""
+    try:
+        if xbmc.getCondVisibility('System.Platform.Android'):
+            xbmc.executebuiltin('StartAndroidActivity(,android.intent.action.VIEW,,"{}")'.format(url))
+            return True
+    except Exception:
+        pass
+    try:
+        if webbrowser.open(url):
+            return True
+    except Exception:
+        pass
+    ui.notify('No browser available on this device; scan the QR code instead')
+    return False
+
+
+def open_updates():
+    ver = cfg.version()
+    title = 'Watch Tracker{} - Updates'.format(' v' + ver if ver else '')
+    note = 'Scan with your phone to check GitHub for updates, or open it in a browser on this device. Press Back to close.'
+    shown = qrwindow.show_qr(title, RELEASES_URL, note, button_text='Open in browser',
+                             on_button=lambda: _open_url(RELEASES_URL))
+    if not shown:
+        if xbmcgui.Dialog().yesno(title, '{}\n\n{}'.format(note, RELEASES_URL),
+                                  yeslabel='Open in browser', nolabel='Close'):
+            _open_url(RELEASES_URL)
 
 
 def view_log():
@@ -119,6 +152,8 @@ def main():
         ui.notify('Refreshing the watchlist...')
         count = watchlist.refresh(force=True)
         ui.notify('Watchlist updated ({} source{})'.format(count, '' if count == 1 else 's'))
+    elif action == 'open_updates':
+        open_updates()
 
 
 if __name__ == '__main__':

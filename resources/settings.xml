@@ -228,6 +228,14 @@
                     <control type="button" format="action"><close>true</close></control>
                 </setting>
             </group>
+            <group id="17" label="30266">
+                <setting id="get_updates" type="action" label="30267" help="30268">
+                    <level>0</level>
+                    <data>RunScript(service.watch.tracker,open_updates)</data>
+                    <constraints><allowempty>true</allowempty></constraints>
+                    <control type="button" format="action"><close>true</close></control>
+                </setting>
+            </group>
         </category>
         <category id="scrobbling" label="30201">
             <group id="4" label="30213">
