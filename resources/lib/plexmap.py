@@ -54,16 +54,22 @@ def to_epoch(value):
     return calendar.timegm(time.strptime(ts, '%Y-%m-%dT%H:%M:%SZ')) if ts else None
 
 
+def _tags(meta, key):
+    return [str(t.get('tag')) for t in ((meta or {}).get(key) or []) if isinstance(t, dict) and t.get('tag')]
+
+
 # ------------------------------------------------------------------------------ Plex rows -> Kodi-shaped rows
 def movie_row(m):
     return {'movieid': str(m.get('ratingKey')), 'title': m.get('title'), 'year': m.get('year'),
             'uniqueid': guid_ids(m), 'playcount': int(_num(m.get('viewCount'))), 'userrating': _num(m.get('userRating')),
-            'lastviewed': _epoch(m.get('lastViewedAt')), 'lastrated': _epoch(m.get('lastRatedAt'))}
+            'lastviewed': _epoch(m.get('lastViewedAt')), 'lastrated': _epoch(m.get('lastRatedAt')),
+            'genre': _tags(m, 'Genre'), 'country': _tags(m, 'Country')}
 
 
 def show_row(s):
     return {'tvshowid': str(s.get('ratingKey')), 'title': s.get('title'), 'year': s.get('year'),
-            'uniqueid': guid_ids(s), 'userrating': _num(s.get('userRating')), 'lastrated': _epoch(s.get('lastRatedAt'))}
+            'uniqueid': guid_ids(s), 'userrating': _num(s.get('userRating')), 'lastrated': _epoch(s.get('lastRatedAt')),
+            'genre': _tags(s, 'Genre'), 'country': _tags(s, 'Country')}
 
 
 def episode_row(e):
@@ -169,7 +175,7 @@ def _when(value):
     return hist or manual
 
 
-def plex_to_neutral(libraries, since, stats):
+def plex_to_neutral(libraries, since, stats, anime_only=False):
     """Libraries of several servers -> (history, ratings) neutral payloads. `since` (UTC ISO): only watches and
     ratings newer than that (undated ones only on the first run). Episode ratings are counted as ignored
     (the services take movie and show ratings from a sync)."""
@@ -180,7 +186,11 @@ def plex_to_neutral(libraries, since, stats):
     rmovies, rshows = _Merge(_newest_rating), _Merge(_newest_rating)
     for lib in libraries:
         shows = {s['tvshowid']: s for s in lib.shows}
+        keep_shows = ({s['tvshowid'] for s in lib.shows if syncmap.is_anime(s.get('genre'), s.get('country'), s.get('uniqueid'))}
+                      if anime_only else None)
         for m in lib.movies:
+            if anime_only and not syncmap.is_anime(m.get('genre'), m.get('country'), m.get('uniqueid')):
+                continue
             if not (m['playcount'] or kodimap._rating(m['userrating'])):
                 continue
             item = kodimap._item(m, 'movie')
@@ -193,11 +203,15 @@ def plex_to_neutral(libraries, since, stats):
             if rating:
                 rmovies.add(item, None, (rating, m.get('lastrated')))
         for s in lib.shows:
+            if keep_shows is not None and s['tvshowid'] not in keep_shows:
+                continue
             rating = kodimap._rating(s['userrating'])
             item = kodimap._item(s, 'show') if rating else None
             if item is not None:
                 rshows.add(item, None, (rating, s.get('lastrated')))
         for e in lib.episodes:
+            if keep_shows is not None and e['tvshowid'] not in keep_shows:
+                continue
             if kodimap._rating(e['userrating']):
                 stats['ignored'] += 1
             if e['playcount'] <= 0 or e['season'] is None or e['episode'] is None:

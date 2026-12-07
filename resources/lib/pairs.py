@@ -67,14 +67,15 @@ RUNNERS = {
     ('anilist', 'simkl'): _from('anilist', 'simkl'),
     ('anilist', 'wetrakr'): _from('anilist', 'wetrakr'),
     ('anilist', 'mdblist'): _from('anilist', 'mdblist'),
-    # Plex (the chosen servers and libraries): MDBList, Simkl and WeTrakr, both ways. Not AniList (Plex items carry
-    # no AniList / MAL ids) and not Kodi (two libraries, not a tracking service).
+    # Plex (the chosen servers and libraries): MDBList, Simkl, WeTrakr and AniList, both ways.
     ('mdblist', 'plex'): _to_plex('mdblist'),
     ('simkl', 'plex'): _to_plex('simkl'),
     ('wetrakr', 'plex'): _to_plex('wetrakr'),
+    ('anilist', 'plex'): _to_plex('anilist'),
     ('plex', 'mdblist'): _from_plex('mdblist'),
     ('plex', 'simkl'): _from_plex('simkl'),
     ('plex', 'wetrakr'): _from_plex('wetrakr'),
+    ('plex', 'anilist'): _from_plex('anilist'),
     # TMDB keeps ratings only: written to from every place that has ratings, read from into all of them. Not AniList (no TMDB ids there).
     ('kodi', 'tmdb'): _kodi_to('tmdb'),
     ('simkl', 'tmdb'): _simkl_to('tmdb'),

@@ -12,7 +12,7 @@ from collections import Counter
 
 from . import cfg, kodimap, kodisync, log, net, plexapi, plexmap, providers, sync
 
-LABELS = {'mdblist': 'MDBList', 'simkl': 'Simkl', 'wetrakr': 'WeTrakr', 'tmdb': 'TMDB'}
+LABELS = {'mdblist': 'MDBList', 'simkl': 'Simkl', 'wetrakr': 'WeTrakr', 'anilist': 'AniList', 'tmdb': 'TMDB'}
 
 
 def _file():
@@ -83,7 +83,7 @@ def _read_source(ui, dry, src):
             return None, None
         rows, snapshot = read[0], read[1]
     else:
-        read = (kodisync._read_tmdb if src == 'tmdb' else kodisync._read_wetrakr)(ui, state, key)
+        read = kodisync.READERS[src](ui, state, key)
         if read is None:
             return None, None
         rows, snapshot = kodimap.neutral_to_rows(read[0], read[1]), read[2]
@@ -187,7 +187,7 @@ def from_plex(ui, dry, dst):
             except plexapi.ServerDown as e:
                 skipped.append((server.name, str(e).split(': ', 1)[-1]))
         stats, totals, unmatched = Counter(), Counter(), []
-        history, ratings = plexmap.plex_to_neutral(libraries, since, stats)
+        history, ratings = plexmap.plex_to_neutral(libraries, since, stats, anime_only=(dst == 'anilist'))
         if not dry:
             kodisync._push(ui, dest, history, ratings, totals, unmatched, 55)
             if not skipped:
