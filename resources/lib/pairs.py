@@ -67,11 +67,13 @@ RUNNERS = {
     ('anilist', 'simkl'): _from('anilist', 'simkl'),
     ('anilist', 'wetrakr'): _from('anilist', 'wetrakr'),
     ('anilist', 'mdblist'): _from('anilist', 'mdblist'),
-    # Plex (the chosen servers and libraries): MDBList, Simkl, WeTrakr and AniList, both ways.
+    # Plex (the chosen servers and libraries): Kodi, MDBList, Simkl, WeTrakr and AniList, both ways.
+    ('kodi', 'plex'): _to_plex('kodi'),
     ('mdblist', 'plex'): _to_plex('mdblist'),
     ('simkl', 'plex'): _to_plex('simkl'),
     ('wetrakr', 'plex'): _to_plex('wetrakr'),
     ('anilist', 'plex'): _to_plex('anilist'),
+    ('plex', 'kodi'): _from_plex('kodi'),
     ('plex', 'mdblist'): _from_plex('mdblist'),
     ('plex', 'simkl'): _from_plex('simkl'),
     ('plex', 'wetrakr'): _from_plex('wetrakr'),

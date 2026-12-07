@@ -12,7 +12,7 @@ from collections import Counter
 
 from . import cfg, kodimap, kodisync, log, net, plexapi, plexmap, providers, sync
 
-LABELS = {'mdblist': 'MDBList', 'simkl': 'Simkl', 'wetrakr': 'WeTrakr', 'anilist': 'AniList', 'tmdb': 'TMDB'}
+LABELS = {'kodi': 'Kodi', 'mdblist': 'MDBList', 'simkl': 'Simkl', 'wetrakr': 'WeTrakr', 'anilist': 'AniList', 'tmdb': 'TMDB'}
 
 
 def _file():
@@ -75,6 +75,18 @@ def _read_source(ui, dry, src):
         results = sync.run(ui, dry=dry, dest='plex', defer_save=True)          # saved only after Plex succeeds
         history, ratings = results.pop('collected')
         return kodimap.neutral_to_rows(history, ratings), results.pop('commit')
+    if src == 'kodi':
+        state, started = kodisync.load_state(), sync.utc_now()
+        key = 'to_plex'
+        since = (state.get(key) or {}).get('since')
+        ui.update(5, 'Reading the Kodi library...')
+        movies, shows, episodes = kodisync.read_library()
+        history, ratings = kodimap.kodi_to_simkl(movies, shows, episodes, since, Counter())
+
+        def commit():
+            state[key] = {'since': started}
+            kodisync.save_state(state)
+        return kodimap.neutral_to_rows(history, ratings), commit
     state = kodisync.load_state()
     key = '{}_to_plex'.format(src)
     if src == 'simkl':
@@ -112,7 +124,7 @@ def _apply(server, acts, stats, ui=None, base=55, span=40):
 
 def to_plex(ui, dry, src):
     _ready()
-    if src != 'mdblist' and not dry:
+    if src not in ('mdblist', 'kodi') and not dry:
         kodisync._need(src)
     with net.sync_scope(ui) as ctx:
         rows, commit = _read_source(ui, dry, src)
@@ -172,7 +184,7 @@ def summary_to_plex(results, dry=False):
 # ------------------------------------------------------------------------------ Plex -> services
 def from_plex(ui, dry, dst):
     _ready()
-    dest = providers.get(dst) if dry else kodisync._need(dst)
+    dest = None if dst == 'kodi' else (providers.get(dst) if dry else kodisync._need(dst))
     state, started = load_state(), sync.utc_now()
     key = 'to_' + dst
     since = (state.get(key) or {}).get('since')
@@ -188,6 +200,19 @@ def from_plex(ui, dry, dst):
                 skipped.append((server.name, str(e).split(': ', 1)[-1]))
         stats, totals, unmatched = Counter(), Counter(), []
         history, ratings = plexmap.plex_to_neutral(libraries, since, stats, anime_only=(dst == 'anilist'))
+        if dst == 'kodi':
+            ctx.update(55, 'Reading the Kodi library...')
+            movies, shows, episodes = kodisync.read_library()
+            kodi_stats = Counter()
+            updates = kodimap.simkl_to_kodi(kodimap.neutral_to_rows(history, ratings),
+                                            kodimap.KodiIndex(movies, shows, episodes), kodi_stats)
+            applied = 0 if dry else kodisync.apply_to_kodi(ui, updates, kodi_stats, base=60, span=40)
+            if not dry and not skipped:
+                state[key] = {'since': started}
+                save_state(state)
+            return {'stats': kodi_stats, 'updates': len(updates), 'applied': applied, 'since': since,
+                    'servers': [lib.name for lib in libraries], 'skipped': skipped, 'dst': dst,
+                    'empty': not (movies or episodes)}
         if not dry:
             kodisync._push(ui, dest, history, ratings, totals, unmatched, 55)
             if not skipped:
@@ -198,6 +223,14 @@ def from_plex(ui, dry, dst):
 
 
 def summary_from_plex(results, dry=False):
+    if results['dst'] == 'kodi':
+        lines = ['Read from Plex: {}.'.format(', '.join(results['servers']) or 'no server answered'),
+                 kodisync.summary_from_simkl(results, dry).replace('Simkl items', 'Plex items')]
+        for name, reason in results['skipped']:
+            lines.append('{}: skipped ({}).'.format(name, reason))
+        if results['skipped'] and not dry:
+            lines.append('Run the sync again when the skipped servers are back.')
+        return '\n'.join(lines)
     dst = LABELS.get(results['dst'], results['dst'])
     s, t = results['stats'], results['totals']
     lines = ['Read from Plex: {}.'.format(', '.join(results['servers']) or 'no server answered')]
