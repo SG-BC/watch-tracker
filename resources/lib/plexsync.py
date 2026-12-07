@@ -48,23 +48,38 @@ def _ready():
         raise sync.SyncError(reason)
 
 
-def read_library(server, libraries, history_since=None, history=False):
+def read_library(server, libraries, history_since=None, history=False, base=None, span=0):
     """Read the chosen libraries of one server -> plexmap.Library. Raises plexapi.ServerDown."""
     lib = plexmap.Library(server.name)
+    steps = []
     for chosen in libraries:
         key = chosen['key']
+        name = chosen.get('title') or ('Movies' if chosen.get('type') == 'movie' else 'TV')
         if chosen.get('type') == 'movie':
-            lib.add_movies(server.pages('/library/sections/{}/all'.format(key), {'type': 1, 'includeGuids': 1}))
+            steps.append((lib.add_movies, '/library/sections/{}/all'.format(key), {'type': 1, 'includeGuids': 1}, name))
         elif chosen.get('type') == 'show':
-            lib.add_shows(server.pages('/library/sections/{}/all'.format(key), {'type': 2, 'includeGuids': 1}))
-            lib.add_episodes(server.pages('/library/sections/{}/allLeaves'.format(key), {'includeGuids': 1}))
+            steps.append((lib.add_shows, '/library/sections/{}/all'.format(key), {'type': 2, 'includeGuids': 1}, name))
+            steps.append((lib.add_episodes, '/library/sections/{}/allLeaves'.format(key), {'includeGuids': 1}, name + ' - episodes'))
         if history:
             params = {'librarySectionID': key, 'sort': 'viewedAt:desc'}
             if server.owned:
                 params['accountID'] = 1                    # the owner's own plays (an admin sees every user's)
             if history_since:
                 params['viewedAt>'] = plexmap.to_epoch(history_since)
-            lib.add_history(server.pages('/status/sessions/history/all', params))
+            steps.append((lib.add_history, '/status/sessions/history/all', params, name + ' - history'))
+    ctx = net.sync_ctx()
+    per = (span / float(max(1, len(steps)))) if (base is not None and span > 0) else 0
+    for i, (add, path, params, label) in enumerate(steps):
+        net.check_cancel()
+        s_base = int(base + per * i) if base is not None else None
+        s_span = max(1, int(per)) if (base is not None and span > 0) else 0
+        if ctx is not None:
+            text = 'Reading Plex ({} / {})...'.format(server.name, label)
+            if s_base is not None:
+                ctx.update(s_base, text)
+            else:
+                ctx.note(text)
+        add(server.pages(path, params, label=label, base=s_base, span=s_span))
     return lib
 
 
@@ -137,13 +152,15 @@ def to_plex(ui, dry, src):
         for n, (server, libraries) in enumerate(targets):
             net.check_cancel()
             base = 55 + per * n
+            read_span = per if dry else max(1, per // 2)
+            apply_span = max(1, per - read_span)
             ctx.update(base, 'Reading Plex: {}...'.format(server.name))
             stats = Counter()
             try:
-                lib = read_library(server, libraries)
+                lib = read_library(server, libraries, base=base, span=read_span)
                 updates = kodimap.simkl_to_kodi(rows, lib.index(), stats, dated=True)
                 if not dry:
-                    _apply(server, plexmap.actions(updates), stats, ui=ui, base=base, span=per)
+                    _apply(server, plexmap.actions(updates), stats, ui=ui, base=base + read_span, span=apply_span)
             except plexapi.ServerDown as e:
                 skipped.append((server.name, str(e).split(': ', 1)[-1]))
                 continue
@@ -191,11 +208,13 @@ def from_plex(ui, dry, dst):
     with net.sync_scope(ui) as ctx:
         targets, skipped = plexapi.connect_chosen(ui)
         libraries = []
+        per = int(45 / max(1, len(targets)))
         for n, (server, chosen) in enumerate(targets):
             net.check_cancel()
-            ctx.update(10 + int(45 * n / max(1, len(targets))), 'Reading Plex: {}...'.format(server.name))
+            base = 10 + per * n
+            ctx.update(base, 'Reading Plex: {}...'.format(server.name))
             try:
-                libraries.append(read_library(server, chosen, history_since=since, history=True))
+                libraries.append(read_library(server, chosen, history_since=since, history=True, base=base, span=per))
             except plexapi.ServerDown as e:
                 skipped.append((server.name, str(e).split(': ', 1)[-1]))
         stats, totals, unmatched = Counter(), Counter(), []

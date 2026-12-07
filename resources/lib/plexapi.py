@@ -281,9 +281,11 @@ class Server:
         log.debug('plex {} {} {} -> {}'.format(self.name, method, path, 'network error' if res.network_error else res.status))
         return res
 
-    def pages(self, path, params=None):
+    def pages(self, path, params=None, label=None, base=None, span=0):
         """Yield every row of a paged list (Metadata or Directory). Raises ServerDown."""
-        start, size = 0, PAGE
+        start, size, page_no = 0, PAGE, 0
+        ctx = net.sync_ctx()
+        prefix = 'Plex ({} / {})'.format(self.name, label) if label else 'Plex ({})'.format(self.name)
         while True:
             net.check_cancel()
             res = self.call('GET', path, params, start, size)
@@ -297,13 +299,25 @@ class Server:
             for row in rows:
                 yield row
             start += len(rows)
+            page_no += 1
             total = _int(res.headers.get('x-plex-container-total-size'))
             if total is None:
                 total = _int(mc.get('totalSize'))
-            if total:
-                net.sync_note('Reading Plex ({}): {:,} / {:,} items...'.format(self.name, min(start, total), total))
-            elif rows:
-                net.sync_note('Reading Plex ({}): {:,} items...'.format(self.name, start))
+            if ctx is not None and (rows or total):
+                if total:
+                    pages_total = max(page_no, -(-total // max(1, size)))
+                    suffix = ' (page {}/{})'.format(page_no, pages_total) if pages_total > 1 else ''
+                    text = '{}: {:,} / {:,} items{}'.format(prefix, min(start, total), total, suffix)
+                    if base is not None and span > 0:
+                        ctx.update(base + int(span * min(1.0, start / float(total))), text)
+                    else:
+                        ctx.note(text)
+                else:
+                    text = '{}: {:,} items (page {})'.format(prefix, start, page_no)
+                    if base is not None:
+                        ctx.update(base, text)
+                    else:
+                        ctx.note(text)
             if not rows or (total is not None and start >= total) or (total is None and len(rows) < size):
                 return
 
