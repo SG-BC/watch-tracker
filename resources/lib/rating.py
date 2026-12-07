@@ -2,11 +2,86 @@
 everywhere and works with a remote), then the rating goes to every service that supports it."""
 import xbmcgui
 
-from . import log, ui
+from . import cfg, log, providers, qrwindow, tmdbapi, ui
 
 LABELS = {10: 'Masterpiece', 9: 'Excellent', 8: 'Great', 7: 'Good', 6: 'Fine',
           5: 'Average', 4: 'Mediocre', 3: 'Poor', 2: 'Bad', 1: 'Awful'}
 SKIP = "Don't rate"
+IMDB_URL = 'https://www.imdb.com/title/{}/'
+
+
+def imdb_enabled():
+    return cfg.get_bool('rate_imdb', False)
+
+
+def _valid_imdb(value):
+    val = str(value or '').strip()
+    return val if val.startswith('tt') and val[2:].isdigit() else None
+
+
+def _find_title_imdb(kind, ref):
+    """IMDb id ('tt...') for a movie or show, checking ref ids, MDBList search, Simkl bridge and TMDB external_ids."""
+    ids = ref.get('ids') or {}
+    found = _valid_imdb(ids.get('imdb'))
+    if found:
+        return found
+    title, year = ref.get('title'), ref.get('year')
+    mdb = providers.get('mdblist')
+    if mdb and mdb.logged_in() and title:
+        found = _valid_imdb((mdb.search_ids(kind, title, year) or {}).get('imdb'))
+        if found:
+            return found
+    sim = providers.get('simkl')
+    if sim and sim.logged_in() and ids:
+        found = _valid_imdb((sim.resolve_ids(kind, ids) or {}).get('imdb'))
+        if found:
+            return found
+    if tmdbapi.configured():
+        tv = 'movie' if kind == 'movie' else 'tv'
+        tid = tmdbapi.tmdb_id(tv, ids)
+        if tid:
+            found = _valid_imdb(tmdbapi.external_imdb_id(kind, tid))
+            if found:
+                return found
+    return None
+
+
+def resolve_imdb(ref):
+    """-> (imdb_id or None, is_show_fallback). For episodes, prefers the episode's own IMDb id over the show's."""
+    kind = ref.get('kind')
+    if kind == 'episode':
+        show_imdb = _valid_imdb((ref.get('ids') or {}).get('imdb'))
+        ep_imdb = _valid_imdb(ref.get('episode_imdb'))
+        if ep_imdb and ep_imdb != show_imdb:
+            return ep_imdb, False
+        if tmdbapi.configured() and ref.get('season') is not None and ref.get('episode') is not None:
+            tid = tmdbapi.tmdb_id('tv', ref.get('ids'))
+            if tid:
+                ep_imdb = _valid_imdb(tmdbapi.external_imdb_id('episode', tid, ref['season'], ref['episode']))
+                if ep_imdb:
+                    return ep_imdb, False
+        show_imdb = show_imdb or _find_title_imdb('show', ref)
+        return (show_imdb, True) if show_imdb else (None, False)
+    return _find_title_imdb('movie' if kind == 'movie' else 'show', ref), False
+
+
+def show_imdb(ref, name, value=None, notify_missing=False):
+    """Open a QR window for the title's IMDb page. -> True when shown, False when no IMDb id was found."""
+    imdb_id, show_fallback = resolve_imdb(ref)
+    if not imdb_id:
+        if notify_missing:
+            ui.notify('Could not find this title on IMDb', error=True)
+        return False
+    url = IMDB_URL.format(imdb_id)
+    label = name
+    if show_fallback and ref.get('title'):
+        label = '{} ({})'.format(ref['title'], ref['year']) if ref.get('year') else ref['title']
+    title = 'IMDb rating: ' + label
+    note = ('Scan with your phone to give it {}/10 on IMDb.'.format(value) if value
+            else 'Scan with your phone to rate it on IMDb.')
+    if not qrwindow.show_qr(title, url, note, button_text='Done'):
+        xbmcgui.Dialog().ok(title, '{}\n\n{}'.format(note, url))
+    return True
 
 
 def display_name(info, ref):

@@ -286,6 +286,11 @@
                     <default>true</default>
                     <control type="toggle"/>
                 </setting>
+                <setting id="rate_imdb" type="boolean" label="30264" help="30265">
+                    <level>0</level>
+                    <default>false</default>
+                    <control type="toggle"/>
+                </setting>
             </group>
         </category>
         <category id="syncing" label="30203">

@@ -500,8 +500,14 @@ class PlayerMonitor(xbmc.Player):
             return None
         log.debug('show ids from {}: {}'.format(source if ids else 'none (title only)', ids))
         ep_title = info.get('title') if parsing.usable_title(info.get('title')) else None
-        return {'kind': 'episode', 'ids': ids, 'season': season, 'episode': episode,
-                'title': title if usable else None, 'year': year, 'episode_title': ep_title, 'native': native}
+        out = {'kind': 'episode', 'ids': ids, 'season': season, 'episode': episode,
+               'title': title if usable else None, 'year': year, 'episode_title': ep_title, 'native': native}
+        if source != 'item (unverified)':
+            raw_ep = self._tag_ids(info).get('imdb') or info.get('_label_imdb')
+            ep_imdb = parsing.normalize_ids({'imdb': raw_ep}, 'show').get('imdb') if raw_ep else None
+            if ep_imdb and ep_imdb != ids.get('imdb'):
+                out['episode_imdb'] = ep_imdb
+        return out
 
     # ------------------------------------------------------------------ main worker
     def _run(self):
@@ -552,7 +558,7 @@ class PlayerMonitor(xbmc.Player):
     def _do_stop(self, session, progress):
         if session.ref is not None:
             recent.record(session.ref, session.stop_ts or time.time(), progress)      # for the manual editor
-        if session.ref is None or not (session.providers or session.rate_only):
+        if session.ref is None or not (session.providers or session.rate_only or rating.imdb_enabled()):
             return
         for name in session.providers:
             self._workers[name].queue.put(('stop', session, progress))
@@ -638,7 +644,7 @@ class PlayerMonitor(xbmc.Player):
         if progress < cfg.get_int('rate_min_percent', 80):
             return
         targets = [providers.get(n) for n in session.providers + session.rate_only if providers.get(n).rating_supported(kind)]
-        if not targets:
+        if not targets and not rating.imdb_enabled():
             return
         threading.Thread(target=self._rating_thread, args=(session, targets), name='tracker-rate',
                          daemon=True).start()
@@ -654,9 +660,14 @@ class PlayerMonitor(xbmc.Player):
             return
         try:
             name = rating.display_name(session.info, session.ref)
-            value = rating.prompt(name, cfg.get_int('rate_default', 6))
-            if value:
-                rating.submit(session.ref, value, name, targets,
-                              when=session.stop_ts if cfg.get_bool('rating_date', True) else None)
+            if targets:
+                value = rating.prompt(name, cfg.get_int('rate_default', 6))
+                if value:
+                    rating.submit(session.ref, value, name, targets,
+                                  when=session.stop_ts if cfg.get_bool('rating_date', True) else None)
+                    if rating.imdb_enabled():
+                        rating.show_imdb(session.ref, name, value)
+            elif rating.imdb_enabled():
+                rating.show_imdb(session.ref, name)
         finally:
             self._rating_lock.release()

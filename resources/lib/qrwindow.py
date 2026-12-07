@@ -166,3 +166,17 @@ def paste_page(title, page_url, button_text):
         log.debug('login window not available: {!r}'.format(e))
         _discard(win)
         return None
+
+
+def show_qr(title, page_url, note, button_text='Done'):
+    """Modal QR window with a note and a close button. -> True when shown, False when unavailable."""
+    win = None
+    try:
+        win = _make(title, page_url, page_url, note, button_text=button_text)
+        win.doModal()
+        _remove_pictures()
+        return True
+    except Exception as e:
+        log.debug('qr window not available: {!r}'.format(e))
+        _discard(win)
+        return False

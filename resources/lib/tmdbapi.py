@@ -198,6 +198,30 @@ def tmdb_id(kind, ids):
     return None
 
 
+def external_imdb_id(kind, tmdb, season=None, episode=None):
+    """IMDb id ('tt...') for a TMDB movie, show or episode (cached). None when TMDB is not configured or unknown."""
+    if not tmdb or not configured():
+        return None
+    if kind == 'movie':
+        path, ckey = '/movie/{}/external_ids'.format(tmdb), 'tmdb|ext|movie|{}'.format(tmdb)
+    elif kind == 'show':
+        path, ckey = '/tv/{}/external_ids'.format(tmdb), 'tmdb|ext|tv|{}'.format(tmdb)
+    elif kind == 'episode' and season is not None and episode is not None:
+        path = '/tv/{}/season/{}/episode/{}/external_ids'.format(tmdb, season, episode)
+        ckey = 'tmdb|ext|ep|{}|{}|{}'.format(tmdb, season, episode)
+    else:
+        return None
+    hit = cache.get(ckey)
+    if hit is None:
+        res = request(3, 'GET', path)
+        if not res.ok:
+            return None
+        val = str(res.body.get('imdb_id') or '').strip()
+        hit = {'imdb': val} if val.startswith('tt') and val[2:].isdigit() else {}
+        cache.put(ckey, hit)
+    return hit.get('imdb') or None
+
+
 ANIMATION_GENRE = 16
 ANIME_LANGS = frozenset({'ja', 'zh', 'ko'})
 

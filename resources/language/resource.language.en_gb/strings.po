@@ -298,3 +298,11 @@ msgstr ""
 msgctxt "#30263"
 msgid "Remove my TMDB token"
 msgstr ""
+
+msgctxt "#30264"
+msgid "IMDb rating"
+msgstr ""
+
+msgctxt "#30265"
+msgid "Rate the title on IMDb from your phone after you pick a rating."
+msgstr ""
