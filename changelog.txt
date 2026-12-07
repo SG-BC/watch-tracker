@@ -1,3 +1,19 @@
+v1.9.0
+New
+- Optional IMDb rating via phone scan after watching and in Edit recent items (movies, shows, and episodes).
+- Complete two-way sync across all supported places: added AniList to MDBList, AniList and Plex both ways, TMDB and AniList both ways (ratings), and Kodi and Plex both ways.
+- Updates option in General settings to check for the latest release.
+
+Improved
+- Live progress counts during sync (including server, library, and page progress for Plex) instead of staying on a single status message.
+- Faster stop when cancelling a sync.
+- Syncing to AniList from Simkl, MDBList, Kodi, Plex, and TMDB now sends only anime, making syncs much faster and avoiding unnecessary lookups.
+- Better anime matching across services when signed in to Simkl.
+
+Fixed
+- AniList sync hitting request limits repeatedly or skipping unmatched anime during a cooldown; sync now slows down automatically and waits when asked.
+- Failed or cancelled syncs from MDBList to other services or Kodi no longer skip unfinished items on the next run.
+
 v1.8.0
 New
 - TMDB support for ratings (sign in with your own token, rate after watching, and manage ratings in Edit recent items).
