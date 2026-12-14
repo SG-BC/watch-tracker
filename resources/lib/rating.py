@@ -1,5 +1,7 @@
 """Rating prompt: Kodi's own list dialog (uses the active skin's fonts and colours, so it is readable
 everywhere and works with a remote), then the rating goes to every service that supports it."""
+import urllib.parse
+
 import xbmcgui
 
 from . import cfg, log, providers, qrwindow, tmdbapi, ui
@@ -8,6 +10,7 @@ LABELS = {10: 'Masterpiece', 9: 'Excellent', 8: 'Great', 7: 'Good', 6: 'Fine',
           5: 'Average', 4: 'Mediocre', 3: 'Poor', 2: 'Bad', 1: 'Awful'}
 SKIP = "Don't rate"
 IMDB_URL = 'https://www.imdb.com/title/{}/'
+IMDB_SEARCH_URL = 'https://www.imdb.com/find/?q={}&s=tt'
 
 
 def imdb_enabled():
@@ -66,19 +69,30 @@ def resolve_imdb(ref):
 
 
 def show_imdb(ref, name, value=None, notify_missing=False):
-    """Open a QR window for the title's IMDb page. -> True when shown, False when no IMDb id was found."""
+    """Open a QR window for the title's IMDb page, or an IMDb search page when no IMDb id is known."""
     imdb_id, show_fallback = resolve_imdb(ref)
-    if not imdb_id:
-        if notify_missing:
-            ui.notify('Could not find this title on IMDb', error=True)
-        return False
-    url = IMDB_URL.format(imdb_id)
-    label = name
-    if show_fallback and ref.get('title'):
-        label = '{} ({})'.format(ref['title'], ref['year']) if ref.get('year') else ref['title']
-    title = 'IMDb rating: ' + label
-    note = ('Scan with your phone to give it {}/10 on IMDb.'.format(value) if value
-            else 'Scan with your phone to rate it on IMDb.')
+    if imdb_id:
+        url = IMDB_URL.format(imdb_id)
+        label = name
+        if show_fallback and ref.get('title'):
+            label = '{} ({})'.format(ref['title'], ref['year']) if ref.get('year') else ref['title']
+        title = 'IMDb rating: ' + label
+        note = ('Scan with your phone to give it {}/10 on IMDb.'.format(value) if value
+                else 'Scan with your phone to rate it on IMDb.')
+    else:
+        log.debug('imdb: no imdb id found for {!r}'.format(name or ref.get('title') or ''))
+        title_text = (ref.get('title') or '').strip()
+        year = ref.get('year')
+        query = '{} {}'.format(title_text, year) if (title_text and year) else (title_text or (name or '').strip())
+        if not query:
+            if notify_missing:
+                ui.notify('Could not find this title on IMDb', error=True)
+            return False
+        url = IMDB_SEARCH_URL.format(urllib.parse.quote_plus(query))
+        label = name or query
+        title = 'IMDb rating: ' + label
+        note = ('No direct IMDb page found. Scan with your phone to search IMDb and give it {}/10.'.format(value)
+                if value else 'No direct IMDb page found. Scan with your phone to search IMDb.')
     if not qrwindow.show_qr(title, url, note, button_text='Done'):
         xbmcgui.Dialog().ok(title, '{}\n\n{}'.format(note, url))
     return True
