@@ -231,6 +231,10 @@ def _push(ui, dest, history, ratings, totals, unmatched, base):
     """Send neutral history, then ratings, to a writing service (batched, cancellable). A ratings-only one gets no history."""
     if dest.ratings_only:
         history = {}
+    if hasattr(dest, 'sync_push'):
+        with net.sync_scope(ui):
+            dest.sync_push(history, ratings, totals, unmatched, ui, base)
+        return
     steps = []
     if history:
         steps.append(('Sending watch history to ' + dest.label, history, dest.add_history, syncmap.count_events(history)))

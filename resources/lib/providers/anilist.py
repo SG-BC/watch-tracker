@@ -15,19 +15,25 @@ from .base import Provider
 
 MIN_INTERVAL = 1.1
 MAX_RETRY_WAIT = 90
+LOOKUP_BATCH = 50
+WRITE_BATCH = 8
+SAVE_FIELDS = (('mediaId', 'Int'), ('status', 'MediaListStatus'), ('progress', 'Int'),
+               ('scoreRaw', 'Int'), ('startedAt', 'FuzzyDateInput'), ('completedAt', 'FuzzyDateInput'))
 _pace_lock = threading.Lock()
 _last_call = [0.0]
 _adapt_interval = [0.0]
 
 SHOW_FORMATS = ('TV', 'TV_SHORT', 'ONA')
 
-Q_ENTRY = 'query($id:Int){Media(id:$id,type:ANIME){id episodes format mediaListEntry{id status progress score repeat}}}'
+Q_ENTRY = 'query($id:Int){Media(id:$id,type:ANIME){id episodes format mediaListEntry{id status progress score(format:POINT_100) repeat}}}'
 Q_MAL = 'query($mal:Int){Media(idMal:$mal,type:ANIME){id}}'
+Q_MEDIA_IDS = 'query($ids:[Int]){Page(perPage:50){media(id_in:$ids,type:ANIME){id idMal episodes format mediaListEntry{id status progress score(format:POINT_100) repeat}}}}'
+Q_MAL_IDS = 'query($mals:[Int]){Page(perPage:50){media(idMal_in:$mals,type:ANIME){id idMal episodes format mediaListEntry{id status progress score(format:POINT_100) repeat}}}}'
 Q_SEARCH = ('query($s:String){Page(perPage:10){media(search:$s,type:ANIME,isAdult:false){id idMal format seasonYear '
             'startDate{year} episodes title{romaji english native} synonyms}}}')
 Q_VIEWER = 'query{Viewer{id name}}'
-Q_LIST = ('query($userId:Int!){MediaListCollection(type:ANIME,userId:$userId){lists{entries{status progress '
-          'score(format:POINT_100) completedAt{year month day} media{id idMal format startDate{year} seasonYear '
+Q_LIST = ('query($userId:Int!){MediaListCollection(type:ANIME,userId:$userId){lists{entries{id status progress '
+          'score(format:POINT_100) completedAt{year month day} media{id idMal format episodes startDate{year} seasonYear '
           'title{romaji english}}}}}}')
 M_SAVE = ('mutation($mediaId:Int,$status:MediaListStatus,$progress:Int,$scoreRaw:Int,$startedAt:FuzzyDateInput,'
           '$completedAt:FuzzyDateInput){SaveMediaListEntry(mediaId:$mediaId,status:$status,progress:$progress,'
@@ -221,16 +227,15 @@ class AniList(Provider):
         return self._resolve(kind, title, year, ids)[0]
 
     # ------------------------------------------------------------------ writing one entry
-    def _apply(self, media_id, progress=None, when=None, score=None):
-        """Raise progress (never lower it) / set a score. progress 'all' = the whole season. -> net.Result."""
-        res = self._gql(Q_ENTRY, {'id': media_id})
-        media = self._data(res).get('Media')
-        if not media:
-            return res if not res.ok else net.Result(status=404, body={})
+    @staticmethod
+    def _plan_vars(media, progress=None, when=None, score=None):
+        """Compute SaveMediaListEntry variables and updated entry state without any HTTP call.
+        -> (variables_or_None, updated_entry_dict)."""
         cur = media.get('mediaListEntry') or {}
         total = media.get('episodes') or (1 if media.get('format') == 'MOVIE' else None)
-        variables = {'mediaId': media_id}
+        variables = {'mediaId': media['id']}
         changed = False
+        new_cur = dict(cur)
         if progress is not None:
             target = (total or 1) if progress == 'all' else int(progress)
             new = max(cur.get('progress') or 0, target)
@@ -245,6 +250,8 @@ class AniList(Provider):
                 want = status_now
             if new != (cur.get('progress') or 0) or want != status_now:
                 variables.update(progress=new, status=want)
+                new_cur['progress'] = new
+                new_cur['status'] = want
                 changed = True
                 if want == 'COMPLETED' and status_now != 'COMPLETED' and _fuzzy(when):
                     variables['completedAt'] = _fuzzy(when)
@@ -252,8 +259,18 @@ class AniList(Provider):
                     variables['startedAt'] = _fuzzy(when)
         if score is not None and score != cur.get('score'):
             variables['scoreRaw'] = score
+            new_cur['score'] = score
             changed = True
-        if not changed:
+        return (variables, new_cur) if changed else (None, cur)
+
+    def _apply(self, media_id, progress=None, when=None, score=None):
+        """Raise progress (never lower it) / set a score. progress 'all' = the whole season. -> net.Result."""
+        res = self._gql(Q_ENTRY, {'id': media_id})
+        media = self._data(res).get('Media')
+        if not media:
+            return res if not res.ok else net.Result(status=404, body={})
+        variables, _ = self._plan_vars(media, progress=progress, when=when, score=score)
+        if not variables:
             return net.Result(status=200, body={})
         return self._gql(M_SAVE, variables)
 
@@ -381,6 +398,268 @@ class AniList(Provider):
             return self._gql(M_SAVE, {'mediaId': media_id, 'scoreRaw': 0})
 
         return self._each(payload, one)
+
+    # ------------------------------------------------------------------ batched manual sync writes
+    def _fetch_collection(self):
+        """Prefetch the user's anime list -> (media_meta, mal_map, err_Result_or_None)."""
+        vres = self._gql(Q_VIEWER)
+        if not vres.ok:
+            return None, None, vres
+        viewer = self._data(vres).get('Viewer') or {}
+        if not viewer.get('id'):
+            return {}, {}, None
+        res = self._gql(Q_LIST, {'userId': viewer['id']})
+        if not res.ok:
+            return None, None, res
+        media_meta, mal_map = {}, {}
+        for group in (self._data(res).get('MediaListCollection') or {}).get('lists') or []:
+            for entry in group.get('entries') or []:
+                media = entry.get('media') or {}
+                mid = media.get('id')
+                if not mid:
+                    continue
+                mid = int(mid)
+                media_meta[mid] = {
+                    'id': mid,
+                    'episodes': media.get('episodes'),
+                    'format': media.get('format'),
+                    'mediaListEntry': {
+                        'id': entry.get('id'),
+                        'status': entry.get('status'),
+                        'progress': entry.get('progress') or 0,
+                        'score': entry.get('score') or 0,
+                    },
+                }
+                if media.get('idMal'):
+                    mal_id = int(media['idMal'])
+                    mal_map[mal_id] = mid
+                    if cache.get('anilist|mal|{}'.format(mal_id)) is None:
+                        cache.put('anilist|mal|{}'.format(mal_id), {'id': mid})
+        return media_meta, mal_map, None
+
+    def _batch_lookup_mal(self, mal_ids, media_meta, mal_map):
+        """Resolve up to LOOKUP_BATCH MAL ids per request -> error Result or None."""
+        unique = list(dict.fromkeys(mal_ids))
+        for i in range(0, len(unique), LOOKUP_BATCH):
+            net.check_cancel()
+            chunk = unique[i:i + LOOKUP_BATCH]
+            res = self._gql(Q_MAL_IDS, {'mals': chunk})
+            if not res.ok:
+                return res
+            page = self._data(res).get('Page')
+            seen_mal = set()
+            for m in (page or {}).get('media') or []:
+                if not isinstance(m, dict) or not m.get('id'):
+                    continue
+                mid = int(m['id'])
+                media_meta[mid] = m
+                if m.get('idMal'):
+                    mal = int(m['idMal'])
+                    mal_map[mal] = mid
+                    seen_mal.add(mal)
+                    cache.put('anilist|mal|{}'.format(mal), {'id': mid})
+            if page is not None:
+                for mal in chunk:
+                    if mal not in seen_mal and cache.get('anilist|mal|{}'.format(mal)) is None:
+                        cache.put('anilist|mal|{}'.format(mal), {})
+        return None
+
+    def _batch_lookup_ids(self, media_ids, media_meta):
+        """Fetch metadata and current list entries for up to LOOKUP_BATCH AniList ids per request -> error Result or None."""
+        unique = [mid for mid in dict.fromkeys(media_ids) if mid not in media_meta]
+        for i in range(0, len(unique), LOOKUP_BATCH):
+            net.check_cancel()
+            chunk = unique[i:i + LOOKUP_BATCH]
+            res = self._gql(Q_MEDIA_IDS, {'ids': chunk})
+            if not res.ok:
+                return res
+            for m in (self._data(res).get('Page') or {}).get('media') or []:
+                if isinstance(m, dict) and m.get('id'):
+                    media_meta[int(m['id'])] = m
+        return None
+
+    def _save_batch(self, items):
+        """Send [(key, variables), ...] in one aliased GraphQL mutation (falling back to single writes on partial error).
+        -> (Result, None) for whole-batch result/fatal error, or (None, (added_counts, failed_count))."""
+        if len(items) == 1:
+            return self._gql(M_SAVE, items[0][1]), None
+        params, calls, flat = [], [], {}
+        for i, (_, var) in enumerate(items):
+            args = []
+            for field, gql_type in SAVE_FIELDS:
+                if var.get(field) is not None:
+                    vname = '{}_{}'.format(field, i)
+                    params.append('${}:{}'.format(vname, gql_type))
+                    args.append('{}:${}'.format(field, vname))
+                    flat[vname] = var[field]
+            calls.append('e{}:SaveMediaListEntry({}){{id status progress}}'.format(i, ','.join(args)))
+        query = 'mutation({}){{{}}}'.format(','.join(params), ' '.join(calls))
+        res = self._gql(query, flat)
+        if res.ok or res.status == 429 or res.auth_error or res.network_error:
+            return res, None
+        added, failed = {'movies': 0, 'shows': 0}, 0
+        for key, var in items:
+            net.check_cancel()
+            r = self._gql(M_SAVE, var)
+            if r.status == 429 or r.auth_error or r.network_error:
+                return r, None
+            if r.ok:
+                added[key] += 1
+            else:
+                failed += 1
+        return None, (added, failed)
+
+    def sync_push(self, history, ratings, totals, unmatched, ui, base):
+        """Sync history + ratings to AniList in batched lookups and aliased writes."""
+        from .. import sync
+
+        def _raise(res):
+            if res.status == 429:
+                raise sync.SyncError('AniList request limit reached. Run the sync again later; it resumes where it stopped.')
+            if res.auth_error:
+                raise sync.SyncError('AniList login is missing or expired. Log in again in the settings.')
+            if res.network_error:
+                raise sync.SyncError('Network problem while talking to AniList. Run the sync again; it resumes where it stopped.')
+            raise sync.SyncError('AniList refused the data ({}). See the debug log.'.format(net.summarize(res)))
+
+        merged, by_key = [], {}
+        for key, kind in (('movies', 'movie'), ('shows', 'show')):
+            for it in (history or {}).get(key) or []:
+                if kind == 'movie':
+                    prog, when = 1, it.get('watched_at')
+                else:
+                    prog, when = self._first_season(it)
+                if not prog:
+                    continue
+                uk = (kind, syncmap.show_key(it))
+                entry = by_key.get(uk)
+                if entry is None:
+                    entry = {'key': key, 'kind': kind, 'item': dict(it), 'progress': prog, 'when': when, 'score': None}
+                    by_key[uk] = entry
+                    merged.append(entry)
+        for key, kind in (('movies', 'movie'), ('shows', 'show')):
+            for it in (ratings or {}).get(key) or []:
+                score = int(it['rating']) * 10 if it.get('rating') else None
+                if not score:
+                    continue
+                uk = (kind, syncmap.show_key(it))
+                entry = by_key.get(uk)
+                if entry is None:
+                    entry = {'key': key, 'kind': kind, 'item': dict(it), 'progress': None, 'when': None, 'score': score}
+                    by_key[uk] = entry
+                    merged.append(entry)
+                else:
+                    entry['score'] = score
+                    if it.get('ids'):
+                        entry['item']['ids'] = dict(it['ids'], **(entry['item'].get('ids') or {}))
+        if not merged:
+            return
+
+        ctx = net.sync_ctx()
+        if ctx is not None:
+            ctx.update(base, 'Reading your AniList list...')
+        media_meta, mal_map, err = self._fetch_collection()
+        if err is not None:
+            _raise(err)
+
+        mal_needed = []
+        for entry in merged:
+            ids = entry['item'].get('ids') or {}
+            if not ids.get('anilist') and ids.get('mal') and str(ids['mal']).isdigit():
+                mal = int(ids['mal'])
+                if mal not in mal_map and cache.get('anilist|mal|{}'.format(mal)) is None:
+                    mal_needed.append(mal)
+        if mal_needed:
+            err = self._batch_lookup_mal(mal_needed, media_meta, mal_map)
+            if err is not None:
+                _raise(err)
+
+        resolved = []
+        total_items = len(merged)
+        for i, entry in enumerate(merged, 1):
+            net.check_cancel()
+            if ctx is not None:
+                ctx.update(base + 5 + int(20 * i / total_items),
+                           'Matching on AniList: {:,} / {:,}'.format(i, total_items))
+            it = entry['item']
+            ids = it.get('ids') or {}
+            mid, err = None, None
+            if ids.get('anilist'):
+                mid = int(ids['anilist'])
+            elif ids.get('mal') and str(ids['mal']).isdigit() and int(ids['mal']) in mal_map:
+                mid = mal_map[int(ids['mal'])]
+            else:
+                mid, err = self._resolve(entry['kind'], it.get('title'), it.get('year'), ids)
+            if err is not None:
+                _raise(err)
+            if mid is None:
+                totals['not_found'] += 1
+                label = sync._label(it)
+                if len(unmatched) < 30:
+                    unmatched.append(label)
+                    log.debug('not matched on AniList ({}): {}'.format(entry['key'], label))
+                continue
+            entry['media_id'] = int(mid)
+            resolved.append(entry)
+
+        missing_ids = [e['media_id'] for e in resolved if e['media_id'] not in media_meta]
+        if missing_ids:
+            err = self._batch_lookup_ids(missing_ids, media_meta)
+            if err is not None:
+                _raise(err)
+
+        to_write = []
+        for entry in resolved:
+            net.check_cancel()
+            mid = entry['media_id']
+            media = media_meta.get(mid)
+            if media is None:
+                res = self._gql(Q_ENTRY, {'id': mid})
+                if res.status == 404:
+                    totals['not_found'] += 1
+                    label = sync._label(entry['item'])
+                    if len(unmatched) < 30:
+                        unmatched.append(label)
+                        log.debug('not matched on AniList ({}): {}'.format(entry['key'], label))
+                    continue
+                if not res.ok:
+                    _raise(res)
+                media = self._data(res).get('Media')
+                if not media:
+                    totals['not_found'] += 1
+                    continue
+                media_meta[mid] = media
+            variables, updated = self._plan_vars(media, progress=entry['progress'], when=entry['when'], score=entry['score'])
+            if variables:
+                media['mediaListEntry'] = updated
+                to_write.append((entry['key'], variables))
+            else:
+                totals['added_' + entry['key']] += 1
+
+        if not to_write:
+            return
+        chunks = [to_write[i:i + WRITE_BATCH] for i in range(0, len(to_write), WRITE_BATCH)]
+        if ctx is not None:
+            ctx.set_push(base + 25, max(1, 100 - (base + 25)), len(to_write), 'Sending to AniList')
+        done = 0
+        for idx, chunk in enumerate(chunks, 1):
+            net.check_cancel()
+            if ctx is not None:
+                ctx.set_batch(idx, len(chunks))
+            res, fb = self._save_batch(chunk)
+            if res is not None:
+                if not res.ok:
+                    _raise(res)
+                for k, _ in chunk:
+                    totals['added_' + k] += 1
+            else:
+                added_map, fail_n = fb
+                for k, n in added_map.items():
+                    totals['added_' + k] += n
+                totals['failed'] += fail_n
+            done += len(chunk)
+            if ctx is not None:
+                ctx.advance_to(done)
 
     # ------------------------------------------------------------------ sync reads (AniList -> others)
     def read_all(self):
