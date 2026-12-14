@@ -1,0 +1,322 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: vi_VN\n"
+
+msgctxt "#30100"
+msgid "Status"
+msgstr "Trạng thái"
+
+msgctxt "#30102"
+msgid "Enable"
+msgstr "Bật"
+
+msgctxt "#30104"
+msgid "Log in"
+msgstr "Đăng nhập"
+
+msgctxt "#30105"
+msgid "Log out"
+msgstr "Đăng xuất"
+
+msgctxt "#30110"
+msgid "Track movies"
+msgstr "Theo dõi phim lẻ"
+
+msgctxt "#30111"
+msgid "Track episodes"
+msgstr "Theo dõi tập phim"
+
+msgctxt "#30112"
+msgid "Simkl"
+msgstr "Simkl"
+
+msgctxt "#30113"
+msgid "WeTrakr"
+msgstr "WeTrakr"
+
+msgctxt "#30114"
+msgid "Rate movies"
+msgstr "Đánh giá phim lẻ"
+
+msgctxt "#30115"
+msgid "Rate episodes"
+msgstr "Đánh giá tập phim"
+
+msgctxt "#30116"
+msgid "Rate after watching at least (%)"
+msgstr "Hỏi đánh giá sau khi xem ít nhất (%)"
+
+msgctxt "#30117"
+msgid "Default rating (0 = none)"
+msgstr "Điểm mặc định (0 = không)"
+
+msgctxt "#30118"
+msgid "Preview (no changes)"
+msgstr "Xem trước (không thay đổi)"
+
+msgctxt "#30119"
+msgid "Sync new changes"
+msgstr "Đồng bộ thay đổi mới"
+
+msgctxt "#30120"
+msgid "Re-sync everything"
+msgstr "Đồng bộ lại tất cả"
+
+msgctxt "#30121"
+msgid "Verbose logging"
+msgstr "Ghi nhật ký chi tiết"
+
+msgctxt "#30122"
+msgid "View log"
+msgstr "Xem nhật ký"
+
+msgctxt "#30123"
+msgid "Clear log"
+msgstr "Xóa nhật ký"
+
+msgctxt "#30124"
+msgid "Export log"
+msgstr "Xuất nhật ký"
+
+msgctxt "#30125"
+msgid "Upload log"
+msgstr "Tải nhật ký lên"
+
+msgctxt "#30126"
+msgid "Clear search cache"
+msgstr "Xóa bộ nhớ tìm kiếm"
+
+msgctxt "#30127"
+msgid "Ignore media shorter than (minutes)"
+msgstr "Bỏ qua video ngắn hơn (phút)"
+
+msgctxt "#30128"
+msgid "Ignore folders..."
+msgstr "Bỏ qua thư mục..."
+
+msgctxt "#30129"
+msgid "Ignore video add-ons..."
+msgstr "Bỏ qua tiện ích video..."
+
+msgctxt "#30133"
+msgid "MDBList always uses 80."
+msgstr "MDBList luôn dùng mức 80."
+
+msgctxt "#30134"
+msgid "Shows what would change. Nothing is sent or saved."
+msgstr "Cho xem những gì sẽ thay đổi. Không có gì được gửi hoặc lưu."
+
+msgctxt "#30135"
+msgid "Kept in memory only. Tokens and addresses are removed."
+msgstr "Chỉ giữ tạm thời. Mã bảo mật và địa chỉ đều được xóa bỏ."
+
+msgctxt "#30143"
+msgid "0 = ignore nothing. Skips trailers and short clips."
+msgstr "0 = không bỏ qua gì. Giúp tránh lưu các đoạn giới thiệu và clip ngắn."
+
+msgctxt "#30200"
+msgid "Accounts"
+msgstr "Tài khoản"
+
+msgctxt "#30201"
+msgid "Scrobbling"
+msgstr "Ghi nhận lượt xem"
+
+msgctxt "#30202"
+msgid "Rating"
+msgstr "Đánh giá"
+
+msgctxt "#30203"
+msgid "Syncing"
+msgstr "Đồng bộ"
+
+msgctxt "#30204"
+msgid "Troubleshooting"
+msgstr "Khắc phục sự cố"
+
+msgctxt "#30205"
+msgid "General"
+msgstr "Chung"
+
+msgctxt "#30210"
+msgid "MDBList"
+msgstr "MDBList"
+
+msgctxt "#30211"
+msgid "Simkl"
+msgstr "Simkl"
+
+msgctxt "#30212"
+msgid "WeTrakr"
+msgstr "WeTrakr"
+
+msgctxt "#30213"
+msgid "Track"
+msgstr "Theo dõi"
+
+msgctxt "#30214"
+msgid "Mark as watched at (%)"
+msgstr "Đánh dấu đã xem ở mức (%)"
+
+msgctxt "#30215"
+msgid "Rating"
+msgstr "Đánh giá"
+
+msgctxt "#30216"
+msgid "Sync between places"
+msgstr "Đồng bộ giữa các nơi"
+
+msgctxt "#30217"
+msgid "Debug log"
+msgstr "Nhật ký sự cố"
+
+msgctxt "#30218"
+msgid "Cache"
+msgstr "Bộ nhớ đệm"
+
+msgctxt "#30219"
+msgid "Ignore"
+msgstr "Bỏ qua"
+
+msgctxt "#30230"
+msgid "From"
+msgstr "Từ"
+
+msgctxt "#30231"
+msgid "To"
+msgstr "Đến"
+
+msgctxt "#30232"
+msgid "Kodi"
+msgstr "Kodi"
+
+msgctxt "#30233"
+msgid "MDBList"
+msgstr "MDBList"
+
+msgctxt "#30234"
+msgid "Simkl"
+msgstr "Simkl"
+
+msgctxt "#30235"
+msgid "The place to read from."
+msgstr "Nơi lấy dữ liệu."
+
+msgctxt "#30236"
+msgid "The place to write to. Adds only; nothing is removed. Preview first."
+msgstr "Nơi ghi dữ liệu. Chỉ thêm mới, không xóa gì. Hãy xem trước."
+
+msgctxt "#30240"
+msgid "Log in with the PIN code shown on screen, then approve it on your phone or computer."
+msgstr "Đăng nhập bằng mã hiển thị trên màn hình, rồi xác nhận trên điện thoại hoặc máy tính."
+
+msgctxt "#30238"
+msgid "Date ratings with the watch date"
+msgstr "Ghi ngày đánh giá theo ngày xem"
+
+msgctxt "#30239"
+msgid "A rating given right after watching is dated with the watch. Turn off to date it when you answer. Also used by the manual rating."
+msgstr "Đánh giá ngay sau khi xem sẽ lấy ngày của lượt xem đó. Tắt để lấy thời điểm bạn trả lời. Cũng áp dụng khi tự đánh giá."
+
+msgctxt "#30241"
+msgid "AniList"
+msgstr "AniList"
+
+msgctxt "#30244"
+msgid "Recent items"
+msgstr "Mục gần đây"
+
+msgctxt "#30245"
+msgid "Edit recent items..."
+msgstr "Sửa các mục gần đây..."
+
+msgctxt "#30246"
+msgid "Also update the Kodi library"
+msgstr "Cập nhật luôn thư viện Kodi"
+
+msgctxt "#30247"
+msgid "Opens the last movies, shows, seasons and episodes you played: mark them watched or unwatched, rate them or remove the rating. Changes go to the services you are logged in to."
+msgstr "Mở danh sách phim, chương trình, mùa và tập vừa phát gần đây để đánh dấu đã xem hoặc chưa xem, đánh giá hoặc xóa đánh giá. Thay đổi được gửi tới các dịch vụ bạn đã đăng nhập."
+
+msgctxt "#30248"
+msgid "Watchlist widget"
+msgstr "Danh sách chờ xem"
+
+msgctxt "#30249"
+msgid "Show Simkl watchlist"
+msgstr "Hiện danh sách chờ xem Simkl"
+
+msgctxt "#30250"
+msgid "Show MDBList watchlist"
+msgstr "Hiện danh sách chờ xem MDBList"
+
+msgctxt "#30251"
+msgid "Show WeTrakr watchlist"
+msgstr "Hiện danh sách chờ xem WeTrakr"
+
+msgctxt "#30252"
+msgid "Refresh the watchlist now"
+msgstr "Làm mới danh sách chờ xem ngay"
+
+msgctxt "#30253"
+msgid "Add Watch Tracker as a video add-on widget in your skin to get Your Next Movies and Your Next Shows. Titles in your Kodi library play; the others only show their poster."
+msgstr "Thêm Watch Tracker làm mục hiển thị trong giao diện để xem danh sách phim và chương trình tiếp theo của bạn. Các mục có trong thư viện Kodi sẽ phát được; các mục khác chỉ hiện áp phích."
+
+msgctxt "#30255"
+msgid "Scan the QR code with your phone, approve on AniList and paste the long code AniList shows."
+msgstr "Quét mã QR bằng điện thoại, xác nhận trên AniList rồi dán đoạn mã dài mà AniList hiển thị."
+
+msgctxt "#30256"
+msgid "Plex"
+msgstr "Plex"
+
+msgctxt "#30257"
+msgid "Choose servers and libraries..."
+msgstr "Chọn máy chủ và thư viện..."
+
+msgctxt "#30258"
+msgid "Nothing is synced or edited on Plex until you choose. Plex servers can be remote, relayed or shared, and each library is read separately: choose only the servers and libraries you need."
+msgstr "Chưa có gì được đồng bộ hoặc sửa trên Plex cho đến khi bạn chọn. Máy chủ Plex có thể ở xa, chuyển tiếp hoặc được chia sẻ, và từng thư viện được đọc riêng: chỉ chọn máy chủ và thư viện bạn cần."
+
+msgctxt "#30259"
+msgid "Also update Plex (the chosen libraries)"
+msgstr "Cập nhật luôn Plex (các thư viện đã chọn)"
+
+msgctxt "#30260"
+msgid "Log in with the code shown on screen at plex.tv/link. Plex is never scrobbled to; it is used by the sync and by \"Edit recent items\"."
+msgstr "Đăng nhập bằng mã trên màn hình tại plex.tv/link. Plex không ghi nhận tự động khi đang phát; nó chỉ dùng cho đồng bộ và \"Sửa các mục gần đây\"."
+
+msgctxt "#30261"
+msgid "TMDB"
+msgstr "TMDB"
+
+msgctxt "#30262"
+msgid "To rate on TMDB you need your own free developer app (themoviedb.org > Settings > API). Choose Log in, scan the QR code with your phone to send its API Read Access Token, then scan the second QR code to log in to your TMDB account. This add-on uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB."
+msgstr "Để đánh giá trên TMDB, bạn cần tự tạo một ứng dụng miễn phí trên trang themoviedb.org (vào phần cài đặt tài khoản). Chọn Đăng nhập, quét mã QR đầu tiên bằng điện thoại để gửi mã truy cập, rồi quét mã QR thứ hai để đăng nhập tài khoản TMDB. Tiện ích này sử dụng dữ liệu và dịch vụ của TMDB nhưng không được TMDB chứng nhận hoặc phê duyệt."
+
+msgctxt "#30263"
+msgid "Remove my TMDB token"
+msgstr "Xóa kết nối TMDB của tôi"
+
+msgctxt "#30264"
+msgid "IMDb rating"
+msgstr "Đánh giá trên IMDb"
+
+msgctxt "#30265"
+msgid "Rate the title on IMDb from your phone after you pick a rating."
+msgstr "Mở trang đánh giá trên IMDb bằng điện thoại sau khi bạn chọn điểm."
+
+msgctxt "#30266"
+msgid "Updates"
+msgstr "Cập nhật"
+
+msgctxt "#30267"
+msgid "Get updates..."
+msgstr "Kiểm tra cập nhật..."
+
+msgctxt "#30268"
+msgid "Open the latest release page on your phone or in a browser."
+msgstr "Mở trang tải phiên bản mới nhất trên điện thoại hoặc trình duyệt."

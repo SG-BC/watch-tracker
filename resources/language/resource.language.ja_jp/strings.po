@@ -1,0 +1,322 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: ja_JP\n"
+
+msgctxt "#30100"
+msgid "Status"
+msgstr "状態"
+
+msgctxt "#30102"
+msgid "Enable"
+msgstr "有効にする"
+
+msgctxt "#30104"
+msgid "Log in"
+msgstr "ログイン"
+
+msgctxt "#30105"
+msgid "Log out"
+msgstr "ログアウト"
+
+msgctxt "#30110"
+msgid "Track movies"
+msgstr "映画を記録する"
+
+msgctxt "#30111"
+msgid "Track episodes"
+msgstr "エピソードを記録する"
+
+msgctxt "#30112"
+msgid "Simkl"
+msgstr "Simkl"
+
+msgctxt "#30113"
+msgid "WeTrakr"
+msgstr "WeTrakr"
+
+msgctxt "#30114"
+msgid "Rate movies"
+msgstr "映画を評価する"
+
+msgctxt "#30115"
+msgid "Rate episodes"
+msgstr "エピソードを評価する"
+
+msgctxt "#30116"
+msgid "Rate after watching at least (%)"
+msgstr "評価を表示する最小視聴割合 (%)"
+
+msgctxt "#30117"
+msgid "Default rating (0 = none)"
+msgstr "既定の評価 (0 = なし)"
+
+msgctxt "#30118"
+msgid "Preview (no changes)"
+msgstr "プレビュー (変更なし)"
+
+msgctxt "#30119"
+msgid "Sync new changes"
+msgstr "新しい変更を同期"
+
+msgctxt "#30120"
+msgid "Re-sync everything"
+msgstr "すべて再同期"
+
+msgctxt "#30121"
+msgid "Verbose logging"
+msgstr "詳細ログ"
+
+msgctxt "#30122"
+msgid "View log"
+msgstr "ログを表示"
+
+msgctxt "#30123"
+msgid "Clear log"
+msgstr "ログを消去"
+
+msgctxt "#30124"
+msgid "Export log"
+msgstr "ログを書き出す"
+
+msgctxt "#30125"
+msgid "Upload log"
+msgstr "ログをアップロード"
+
+msgctxt "#30126"
+msgid "Clear search cache"
+msgstr "検索キャッシュを消去"
+
+msgctxt "#30127"
+msgid "Ignore media shorter than (minutes)"
+msgstr "この分数未満の動画を無視"
+
+msgctxt "#30128"
+msgid "Ignore folders..."
+msgstr "無視するフォルダー..."
+
+msgctxt "#30129"
+msgid "Ignore video add-ons..."
+msgstr "無視するビデオアドオン..."
+
+msgctxt "#30133"
+msgid "MDBList always uses 80."
+msgstr "MDBList は常に 80 を使用します。"
+
+msgctxt "#30134"
+msgid "Shows what would change. Nothing is sent or saved."
+msgstr "変更される内容を表示します。送信や保存は行われません。"
+
+msgctxt "#30135"
+msgid "Kept in memory only. Tokens and addresses are removed."
+msgstr "一時的にのみ保持され、個人情報やアドレスは取り除かれます。"
+
+msgctxt "#30143"
+msgid "0 = ignore nothing. Skips trailers and short clips."
+msgstr "0 = 無視しない。予告編や短い映像を除外します。"
+
+msgctxt "#30200"
+msgid "Accounts"
+msgstr "アカウント"
+
+msgctxt "#30201"
+msgid "Scrobbling"
+msgstr "視聴記録"
+
+msgctxt "#30202"
+msgid "Rating"
+msgstr "評価"
+
+msgctxt "#30203"
+msgid "Syncing"
+msgstr "同期"
+
+msgctxt "#30204"
+msgid "Troubleshooting"
+msgstr "トラブルシューティング"
+
+msgctxt "#30205"
+msgid "General"
+msgstr "一般"
+
+msgctxt "#30210"
+msgid "MDBList"
+msgstr "MDBList"
+
+msgctxt "#30211"
+msgid "Simkl"
+msgstr "Simkl"
+
+msgctxt "#30212"
+msgid "WeTrakr"
+msgstr "WeTrakr"
+
+msgctxt "#30213"
+msgid "Track"
+msgstr "記録"
+
+msgctxt "#30214"
+msgid "Mark as watched at (%)"
+msgstr "視聴済みにする割合 (%)"
+
+msgctxt "#30215"
+msgid "Rating"
+msgstr "評価"
+
+msgctxt "#30216"
+msgid "Sync between places"
+msgstr "サービス間の同期"
+
+msgctxt "#30217"
+msgid "Debug log"
+msgstr "記録ログ"
+
+msgctxt "#30218"
+msgid "Cache"
+msgstr "一時保存"
+
+msgctxt "#30219"
+msgid "Ignore"
+msgstr "除外"
+
+msgctxt "#30230"
+msgid "From"
+msgstr "同期元"
+
+msgctxt "#30231"
+msgid "To"
+msgstr "同期先"
+
+msgctxt "#30232"
+msgid "Kodi"
+msgstr "Kodi"
+
+msgctxt "#30233"
+msgid "MDBList"
+msgstr "MDBList"
+
+msgctxt "#30234"
+msgid "Simkl"
+msgstr "Simkl"
+
+msgctxt "#30235"
+msgid "The place to read from."
+msgstr "読み取り元のサービスです。"
+
+msgctxt "#30236"
+msgid "The place to write to. Adds only; nothing is removed. Preview first."
+msgstr "書き込み先のサービスです。追加のみで削除はされません。まずプレビューで確認してください。"
+
+msgctxt "#30240"
+msgid "Log in with the PIN code shown on screen, then approve it on your phone or computer."
+msgstr "画面に表示されたコードを使って、スマートフォンやパソコンで承認してログインします。"
+
+msgctxt "#30238"
+msgid "Date ratings with the watch date"
+msgstr "評価日時に視聴日を使う"
+
+msgctxt "#30239"
+msgid "A rating given right after watching is dated with the watch. Turn off to date it when you answer. Also used by the manual rating."
+msgstr "視聴直後の評価には視聴した日付が付きます。オフにすると評価した日時になります。手動評価でも使われます。"
+
+msgctxt "#30241"
+msgid "AniList"
+msgstr "AniList"
+
+msgctxt "#30244"
+msgid "Recent items"
+msgstr "最近の項目"
+
+msgctxt "#30245"
+msgid "Edit recent items..."
+msgstr "最近の項目を編集..."
+
+msgctxt "#30246"
+msgid "Also update the Kodi library"
+msgstr "Kodi ライブラリーも更新する"
+
+msgctxt "#30247"
+msgid "Opens the last movies, shows, seasons and episodes you played: mark them watched or unwatched, rate them or remove the rating. Changes go to the services you are logged in to."
+msgstr "最近再生した映画・番組・シーズン・エピソードを開き、視聴済み/未視聴の変更や評価の追加・削除を行えます。変更はログイン中のサービスに反映されます。"
+
+msgctxt "#30248"
+msgid "Watchlist widget"
+msgstr "ウォッチリストウィジェット"
+
+msgctxt "#30249"
+msgid "Show Simkl watchlist"
+msgstr "Simkl のウォッチリストを表示"
+
+msgctxt "#30250"
+msgid "Show MDBList watchlist"
+msgstr "MDBList のウォッチリストを表示"
+
+msgctxt "#30251"
+msgid "Show WeTrakr watchlist"
+msgstr "WeTrakr のウォッチリストを表示"
+
+msgctxt "#30252"
+msgid "Refresh the watchlist now"
+msgstr "ウォッチリストを今すぐ更新"
+
+msgctxt "#30253"
+msgid "Add Watch Tracker as a video add-on widget in your skin to get Your Next Movies and Your Next Shows. Titles in your Kodi library play; the others only show their poster."
+msgstr "スキンのビデオアドオンウィジェットに Watch Tracker を追加すると、次に観る映画や番組を表示できます。Kodi ライブラリー内の作品は再生でき、それ以外はポスターのみ表示されます。"
+
+msgctxt "#30255"
+msgid "Scan the QR code with your phone, approve on AniList and paste the long code AniList shows."
+msgstr "スマートフォンで QR コードを読み取り、AniList で承認して表示された長いコードを貼り付けてください。"
+
+msgctxt "#30256"
+msgid "Plex"
+msgstr "Plex"
+
+msgctxt "#30257"
+msgid "Choose servers and libraries..."
+msgstr "サーバーとライブラリーを選択..."
+
+msgctxt "#30258"
+msgid "Nothing is synced or edited on Plex until you choose. Plex servers can be remote, relayed or shared, and each library is read separately: choose only the servers and libraries you need."
+msgstr "選択するまで Plex の同期や編集は行われません。Plex サーバーにはリモート・中継・共有があり、ライブラリーごとに読み込まれるため、必要なものだけを選んでください。"
+
+msgctxt "#30259"
+msgid "Also update Plex (the chosen libraries)"
+msgstr "Plex (選択したライブラリー) も更新する"
+
+msgctxt "#30260"
+msgid "Log in with the code shown on screen at plex.tv/link. Plex is never scrobbled to; it is used by the sync and by \"Edit recent items\"."
+msgstr "画面に表示されたコードを plex.tv/link に入力してログインします。Plex へは再生中の自動記録は行われず、同期と「最近の項目を編集」で使われます。"
+
+msgctxt "#30261"
+msgid "TMDB"
+msgstr "TMDB"
+
+msgctxt "#30262"
+msgid "To rate on TMDB you need your own free developer app (themoviedb.org > Settings > API). Choose Log in, scan the QR code with your phone to send its API Read Access Token, then scan the second QR code to log in to your TMDB account. This add-on uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB."
+msgstr "TMDB で評価するには、themoviedb.org の設定にある無料の個人用アプリが必要です。「ログイン」を選び、スマートフォンで最初の QR コードを読み取ってアクセスキーを送信し、次に2つ目の QR コードで TMDB アカウントにログインしてください。このアドオンは TMDB とそのサービスを利用していますが、TMDB による公認や承認を受けたものではありません。"
+
+msgctxt "#30263"
+msgid "Remove my TMDB token"
+msgstr "TMDB の接続情報を削除"
+
+msgctxt "#30264"
+msgid "IMDb rating"
+msgstr "IMDb 評価"
+
+msgctxt "#30265"
+msgid "Rate the title on IMDb from your phone after you pick a rating."
+msgstr "評価を選んだあと、スマートフォンから IMDb でも評価できるようにします。"
+
+msgctxt "#30266"
+msgid "Updates"
+msgstr "更新"
+
+msgctxt "#30267"
+msgid "Get updates..."
+msgstr "更新を確認..."
+
+msgctxt "#30268"
+msgid "Open the latest release page on your phone or in a browser."
+msgstr "最新バージョンのページをスマートフォンやブラウザーで開きます。"

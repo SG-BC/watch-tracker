@@ -13,8 +13,44 @@
     </extension>
     <extension point="xbmc.addon.metadata">
         <summary lang="en_GB">Watch tracker for multiple services</summary>
+        <summary lang="ja_JP">複数サービス対応の視聴記録アドオン</summary>
+        <summary lang="ko_KR">여러 서비스용 시청 기록 애드온</summary>
+        <summary lang="vi_VN">Theo dõi lượt xem cho nhiều dịch vụ</summary>
+        <summary lang="zh_CN">多平台观影记录插件</summary>
+        <summary lang="th_TH">ตัวติดตามการรับชมสำหรับหลายบริการ</summary>
+        <summary lang="fil">Tagasubaybay ng panonood para sa maraming serbisyo</summary>
+        <summary lang="id_ID">Pelacak tontonan untuk berbagai layanan</summary>
+        <summary lang="hi_IN">कई सेवाओं के लिए देखने का ट्रैकर</summary>
+        <summary lang="ar_SA">متتبّع المشاهدة لعدة خدمات</summary>
+        <summary lang="fr_FR">Suivi de visionnage pour plusieurs services</summary>
+        <summary lang="de_DE">Wiedergabe-Tracker für mehrere Dienste</summary>
+        <summary lang="it_IT">Tracciamento della visione per più servizi</summary>
         <description lang="en_GB">Watch tracker for multiple services</description>
+        <description lang="ja_JP">Kodi や各サービス間で視聴履歴と評価を記録・同期します</description>
+        <description lang="ko_KR">Kodi와 여러 서비스 간 시청 기록과 평점을 기록하고 동기화합니다</description>
+        <description lang="vi_VN">Theo dõi và đồng bộ lịch sử xem cùng đánh giá giữa Kodi và nhiều dịch vụ</description>
+        <description lang="zh_CN">在 Kodi 和多个服务之间记录并同步观看历史与评分</description>
+        <description lang="th_TH">บันทึกและซิงค์ประวัติการรับชมและคะแนนระหว่าง Kodi กับหลายบริการ</description>
+        <description lang="fil">Subaybayan at i-sync ang kasaysayan ng panonood at mga rating sa Kodi at iba't ibang serbisyo</description>
+        <description lang="id_ID">Catat dan sinkronkan riwayat tontonan serta penilaian antara Kodi dan berbagai layanan</description>
+        <description lang="hi_IN">Kodi और कई सेवाओं के बीच देखने का इतिहास और रेटिंग ट्रैक व सिंक करें</description>
+        <description lang="ar_SA">تتبّع سجل المشاهدة والتقييمات ومزامنتها بين Kodi والخدمات المختلفة</description>
+        <description lang="fr_FR">Suivez et synchronisez votre historique de visionnage et vos notes entre Kodi et plusieurs services</description>
+        <description lang="de_DE">Verfolgen und synchronisieren Sie Ihren Wiedergabeverlauf und Ihre Bewertungen zwischen Kodi und mehreren Diensten</description>
+        <description lang="it_IT">Traccia e sincronizza la cronologia delle visioni e le valutazioni tra Kodi e più servizi</description>
         <disclaimer lang="en_GB">This add-on uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</disclaimer>
+        <disclaimer lang="ja_JP">このアドオンは TMDB とそのサービスを利用していますが、TMDB による公認・認定・承認を受けたものではありません。</disclaimer>
+        <disclaimer lang="ko_KR">이 애드온은 TMDB 및 TMDB 서비스를 사용하지만 TMDB의 보증, 인증 또는 승인을 받지 않았습니다.</disclaimer>
+        <disclaimer lang="vi_VN">Tiện ích này sử dụng dữ liệu và dịch vụ của TMDB nhưng không được TMDB chứng nhận, xác nhận hay phê duyệt.</disclaimer>
+        <disclaimer lang="zh_CN">本插件使用 TMDB 及其服务，但未获得 TMDB 的认可、认证或批准。</disclaimer>
+        <disclaimer lang="th_TH">ส่วนเสริมนี้ใช้ข้อมูลและบริการของ TMDB แต่ไม่ได้รับการรับรอง ตรวจสอบ หรืออนุมัติจาก TMDB</disclaimer>
+        <disclaimer lang="fil">Gumagamit ang add-on na ito ng TMDB at ng mga serbisyo ng TMDB ngunit hindi ito sinusuportahan, pinatutunayan, o inaaprubahan ng TMDB.</disclaimer>
+        <disclaimer lang="id_ID">Pengaya ini menggunakan TMDB dan layanannya, namun tidak didukung, disertifikasi, atau disetujui oleh TMDB.</disclaimer>
+        <disclaimer lang="hi_IN">यह ऐड-ऑन TMDB और उसकी सेवाओं का उपयोग करता है, लेकिन TMDB द्वारा समर्थित, प्रमाणित या अनुमोदित नहीं है।</disclaimer>
+        <disclaimer lang="ar_SA">تستخدم هذه الإضافة موقع وخدمات TMDB ولكنها غير معتمدة أو مصادق عليها أو موافق عليها من قِبل TMDB.</disclaimer>
+        <disclaimer lang="fr_FR">Cette extension utilise TMDB et ses services, mais n'est ni approuvée, ni certifiée, ni recommandée par TMDB.</disclaimer>
+        <disclaimer lang="de_DE">Dieses Add-on nutzt TMDB und dessen Dienste, wird jedoch von TMDB weder unterstützt noch zertifiziert oder genehmigt.</disclaimer>
+        <disclaimer lang="it_IT">Questo add-on utilizza TMDB e i suoi servizi, ma non è sponsorizzato, certificato o altrimenti approvato da TMDB.</disclaimer>
         <platform>all</platform>
         <license>GPL-3.0-or-later</license>
         <assets>

@@ -1,0 +1,322 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: fil\n"
+
+msgctxt "#30100"
+msgid "Status"
+msgstr "Katayuan"
+
+msgctxt "#30102"
+msgid "Enable"
+msgstr "I-enable"
+
+msgctxt "#30104"
+msgid "Log in"
+msgstr "Mag-log in"
+
+msgctxt "#30105"
+msgid "Log out"
+msgstr "Mag-log out"
+
+msgctxt "#30110"
+msgid "Track movies"
+msgstr "Subaybayan ang mga pelikula"
+
+msgctxt "#30111"
+msgid "Track episodes"
+msgstr "Subaybayan ang mga episode"
+
+msgctxt "#30112"
+msgid "Simkl"
+msgstr "Simkl"
+
+msgctxt "#30113"
+msgid "WeTrakr"
+msgstr "WeTrakr"
+
+msgctxt "#30114"
+msgid "Rate movies"
+msgstr "I-rate ang mga pelikula"
+
+msgctxt "#30115"
+msgid "Rate episodes"
+msgstr "I-rate ang mga episode"
+
+msgctxt "#30116"
+msgid "Rate after watching at least (%)"
+msgstr "Mag-rate pagkatapos manood ng hindi bababa sa (%)"
+
+msgctxt "#30117"
+msgid "Default rating (0 = none)"
+msgstr "Karaniwang rating (0 = wala)"
+
+msgctxt "#30118"
+msgid "Preview (no changes)"
+msgstr "Silipin muna (walang babaguhin)"
+
+msgctxt "#30119"
+msgid "Sync new changes"
+msgstr "I-sync ang mga bagong pagbabago"
+
+msgctxt "#30120"
+msgid "Re-sync everything"
+msgstr "I-sync muli ang lahat"
+
+msgctxt "#30121"
+msgid "Verbose logging"
+msgstr "Detalyadong tala"
+
+msgctxt "#30122"
+msgid "View log"
+msgstr "Tingnan ang tala"
+
+msgctxt "#30123"
+msgid "Clear log"
+msgstr "Burahin ang tala"
+
+msgctxt "#30124"
+msgid "Export log"
+msgstr "I-save ang tala"
+
+msgctxt "#30125"
+msgid "Upload log"
+msgstr "I-upload ang tala"
+
+msgctxt "#30126"
+msgid "Clear search cache"
+msgstr "Burahin ang naka-save na paghahanap"
+
+msgctxt "#30127"
+msgid "Ignore media shorter than (minutes)"
+msgstr "Huwag isama ang mas maikli sa (minuto)"
+
+msgctxt "#30128"
+msgid "Ignore folders..."
+msgstr "Mga folder na hindi isasama..."
+
+msgctxt "#30129"
+msgid "Ignore video add-ons..."
+msgstr "Mga video add-on na hindi isasama..."
+
+msgctxt "#30133"
+msgid "MDBList always uses 80."
+msgstr "Laging 80 ang gamit ng MDBList."
+
+msgctxt "#30134"
+msgid "Shows what would change. Nothing is sent or saved."
+msgstr "Ipinapakita kung ano ang magbabago. Walang ipinapadala o sine-save."
+
+msgctxt "#30135"
+msgid "Kept in memory only. Tokens and addresses are removed."
+msgstr "Pansamantala lang itinatago. Tinatanggal ang mga pribadong detalye at address."
+
+msgctxt "#30143"
+msgid "0 = ignore nothing. Skips trailers and short clips."
+msgstr "0 = walang lalaktawan. Nilalaktawan ang mga trailer at maiikling clip."
+
+msgctxt "#30200"
+msgid "Accounts"
+msgstr "Mga Account"
+
+msgctxt "#30201"
+msgid "Scrobbling"
+msgstr "Pagsubaybay"
+
+msgctxt "#30202"
+msgid "Rating"
+msgstr "Pag-rate"
+
+msgctxt "#30203"
+msgid "Syncing"
+msgstr "Pag-sync"
+
+msgctxt "#30204"
+msgid "Troubleshooting"
+msgstr "Pag-aayos ng Problema"
+
+msgctxt "#30205"
+msgid "General"
+msgstr "Pangkalahatan"
+
+msgctxt "#30210"
+msgid "MDBList"
+msgstr "MDBList"
+
+msgctxt "#30211"
+msgid "Simkl"
+msgstr "Simkl"
+
+msgctxt "#30212"
+msgid "WeTrakr"
+msgstr "WeTrakr"
+
+msgctxt "#30213"
+msgid "Track"
+msgstr "Subaybayan"
+
+msgctxt "#30214"
+msgid "Mark as watched at (%)"
+msgstr "Markahang napanood na sa (%)"
+
+msgctxt "#30215"
+msgid "Rating"
+msgstr "Pag-rate"
+
+msgctxt "#30216"
+msgid "Sync between places"
+msgstr "Mag-sync sa pagitan ng mga serbisyo"
+
+msgctxt "#30217"
+msgid "Debug log"
+msgstr "Tala ng pag-aayos"
+
+msgctxt "#30218"
+msgid "Cache"
+msgstr "Pansamantalang imbakan"
+
+msgctxt "#30219"
+msgid "Ignore"
+msgstr "Huwag isama"
+
+msgctxt "#30230"
+msgid "From"
+msgstr "Mula sa"
+
+msgctxt "#30231"
+msgid "To"
+msgstr "Papunta sa"
+
+msgctxt "#30232"
+msgid "Kodi"
+msgstr "Kodi"
+
+msgctxt "#30233"
+msgid "MDBList"
+msgstr "MDBList"
+
+msgctxt "#30234"
+msgid "Simkl"
+msgstr "Simkl"
+
+msgctxt "#30235"
+msgid "The place to read from."
+msgstr "Ang pagkukunan ng impormasyon."
+
+msgctxt "#30236"
+msgid "The place to write to. Adds only; nothing is removed. Preview first."
+msgstr "Ang pagpapadalhan ng impormasyon. Nagdaragdag lang at walang binubura. Silipin muna."
+
+msgctxt "#30240"
+msgid "Log in with the PIN code shown on screen, then approve it on your phone or computer."
+msgstr "Mag-log in gamit ang code na nasa screen, pagkatapos ay aprubahan sa iyong telepono o kompyuter."
+
+msgctxt "#30238"
+msgid "Date ratings with the watch date"
+msgstr "Gamitin ang petsa ng panonood para sa rating"
+
+msgctxt "#30239"
+msgid "A rating given right after watching is dated with the watch. Turn off to date it when you answer. Also used by the manual rating."
+msgstr "Ang rating na ibinigay pagkatapos manood ay ilalagay sa petsa ng panonood. I-off para gamitin ang oras nang sumagot ka. Ginagamit din ito sa manu-manong pag-rate."
+
+msgctxt "#30241"
+msgid "AniList"
+msgstr "AniList"
+
+msgctxt "#30244"
+msgid "Recent items"
+msgstr "Mga kamakailang pinanood"
+
+msgctxt "#30245"
+msgid "Edit recent items..."
+msgstr "I-edit ang mga kamakailan..."
+
+msgctxt "#30246"
+msgid "Also update the Kodi library"
+msgstr "I-update din ang library ng Kodi"
+
+msgctxt "#30247"
+msgid "Opens the last movies, shows, seasons and episodes you played: mark them watched or unwatched, rate them or remove the rating. Changes go to the services you are logged in to."
+msgstr "Binubuksan ang mga huling pelikula, palabas, season at episode na pinanood mo: markahan bilang napanood o hindi pa, i-rate, o alisin ang rating. Ipapadala ang mga pagbabago sa mga serbisyong naka-log in ka."
+
+msgctxt "#30248"
+msgid "Watchlist widget"
+msgstr "Widget ng listahan ng panonoorin"
+
+msgctxt "#30249"
+msgid "Show Simkl watchlist"
+msgstr "Ipakita ang listahan ng panonoorin sa Simkl"
+
+msgctxt "#30250"
+msgid "Show MDBList watchlist"
+msgstr "Ipakita ang listahan ng panonoorin sa MDBList"
+
+msgctxt "#30251"
+msgid "Show WeTrakr watchlist"
+msgstr "Ipakita ang listahan ng panonoorin sa WeTrakr"
+
+msgctxt "#30252"
+msgid "Refresh the watchlist now"
+msgstr "I-refresh ang listahan ng panonoorin ngayon"
+
+msgctxt "#30253"
+msgid "Add Watch Tracker as a video add-on widget in your skin to get Your Next Movies and Your Next Shows. Titles in your Kodi library play; the others only show their poster."
+msgstr "Idagdag ang Watch Tracker bilang video add-on widget sa iyong skin para makita ang Susunod na mga Pelikula at Susunod na mga Palabas. Mapapanood ang mga nasa library mo sa Kodi; poster lang ang ipapakita para sa iba."
+
+msgctxt "#30255"
+msgid "Scan the QR code with your phone, approve on AniList and paste the long code AniList shows."
+msgstr "I-scan ang QR code gamit ang iyong telepono, aprubahan sa AniList, at i-paste ang mahabang code na ipinapakita nito."
+
+msgctxt "#30256"
+msgid "Plex"
+msgstr "Plex"
+
+msgctxt "#30257"
+msgid "Choose servers and libraries..."
+msgstr "Pumili ng mga server at library..."
+
+msgctxt "#30258"
+msgid "Nothing is synced or edited on Plex until you choose. Plex servers can be remote, relayed or shared, and each library is read separately: choose only the servers and libraries you need."
+msgstr "Walang isi-sync o babaguhin sa Plex hangga't hindi ka pumipili. Ang mga server sa Plex ay maaaring malayo, relayed o nakabahagi, at hiwalay na binabasa ang bawat library: piliin lang ang kailangan mo."
+
+msgctxt "#30259"
+msgid "Also update Plex (the chosen libraries)"
+msgstr "I-update din ang Plex (mga napiling library)"
+
+msgctxt "#30260"
+msgid "Log in with the code shown on screen at plex.tv/link. Plex is never scrobbled to; it is used by the sync and by \"Edit recent items\"."
+msgstr "Mag-log in gamit ang code na nasa screen sa plex.tv/link. Hindi awtomatikong nagtatala sa Plex habang nanonood; ginagamit ito sa pag-sync at sa \"I-edit ang mga kamakailan\"."
+
+msgctxt "#30261"
+msgid "TMDB"
+msgstr "TMDB"
+
+msgctxt "#30262"
+msgid "To rate on TMDB you need your own free developer app (themoviedb.org > Settings > API). Choose Log in, scan the QR code with your phone to send its API Read Access Token, then scan the second QR code to log in to your TMDB account. This add-on uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB."
+msgstr "Para makapag-rate sa TMDB, kailangan mo ng sariling libreng app mula sa mga setting ng themoviedb.org. Piliin ang Mag-log in, i-scan ang unang QR code gamit ang telepono para ipadala ang access key nito, pagkatapos ay i-scan ang pangalawang QR code para mag-log in sa TMDB account mo. Gumagamit ang add-on na ito ng TMDB at ng mga serbisyo ng TMDB ngunit hindi ito sinusuportahan, pinatutunayan, o inaaprubahan ng TMDB."
+
+msgctxt "#30263"
+msgid "Remove my TMDB token"
+msgstr "Alisin ang koneksyon ko sa TMDB"
+
+msgctxt "#30264"
+msgid "IMDb rating"
+msgstr "Pag-rate sa IMDb"
+
+msgctxt "#30265"
+msgid "Rate the title on IMDb from your phone after you pick a rating."
+msgstr "I-rate ang palabas sa IMDb gamit ang iyong telepono pagkatapos pumili ng rating."
+
+msgctxt "#30266"
+msgid "Updates"
+msgstr "Mga Update"
+
+msgctxt "#30267"
+msgid "Get updates..."
+msgstr "Tingnan ang mga update..."
+
+msgctxt "#30268"
+msgid "Open the latest release page on your phone or in a browser."
+msgstr "Buksan ang pinakabagong bersyon sa iyong telepono o browser."

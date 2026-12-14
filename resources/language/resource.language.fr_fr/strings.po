@@ -1,0 +1,322 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: fr_FR\n"
+
+msgctxt "#30100"
+msgid "Status"
+msgstr "État"
+
+msgctxt "#30102"
+msgid "Enable"
+msgstr "Activer"
+
+msgctxt "#30104"
+msgid "Log in"
+msgstr "Se connecter"
+
+msgctxt "#30105"
+msgid "Log out"
+msgstr "Se déconnecter"
+
+msgctxt "#30110"
+msgid "Track movies"
+msgstr "Suivre les films"
+
+msgctxt "#30111"
+msgid "Track episodes"
+msgstr "Suivre les épisodes"
+
+msgctxt "#30112"
+msgid "Simkl"
+msgstr "Simkl"
+
+msgctxt "#30113"
+msgid "WeTrakr"
+msgstr "WeTrakr"
+
+msgctxt "#30114"
+msgid "Rate movies"
+msgstr "Noter les films"
+
+msgctxt "#30115"
+msgid "Rate episodes"
+msgstr "Noter les épisodes"
+
+msgctxt "#30116"
+msgid "Rate after watching at least (%)"
+msgstr "Proposer de noter après avoir regardé au moins (%)"
+
+msgctxt "#30117"
+msgid "Default rating (0 = none)"
+msgstr "Note par défaut (0 = aucune)"
+
+msgctxt "#30118"
+msgid "Preview (no changes)"
+msgstr "Aperçu (sans modification)"
+
+msgctxt "#30119"
+msgid "Sync new changes"
+msgstr "Synchroniser les nouveautés"
+
+msgctxt "#30120"
+msgid "Re-sync everything"
+msgstr "Tout resynchroniser"
+
+msgctxt "#30121"
+msgid "Verbose logging"
+msgstr "Journal détaillé"
+
+msgctxt "#30122"
+msgid "View log"
+msgstr "Voir le journal"
+
+msgctxt "#30123"
+msgid "Clear log"
+msgstr "Effacer le journal"
+
+msgctxt "#30124"
+msgid "Export log"
+msgstr "Exporter le journal"
+
+msgctxt "#30125"
+msgid "Upload log"
+msgstr "Envoyer le journal"
+
+msgctxt "#30126"
+msgid "Clear search cache"
+msgstr "Vider le cache de recherche"
+
+msgctxt "#30127"
+msgid "Ignore media shorter than (minutes)"
+msgstr "Ignorer les vidéos plus courtes que (minutes)"
+
+msgctxt "#30128"
+msgid "Ignore folders..."
+msgstr "Ignorer des dossiers..."
+
+msgctxt "#30129"
+msgid "Ignore video add-ons..."
+msgstr "Ignorer des extensions vidéo..."
+
+msgctxt "#30133"
+msgid "MDBList always uses 80."
+msgstr "MDBList utilise toujours 80."
+
+msgctxt "#30134"
+msgid "Shows what would change. Nothing is sent or saved."
+msgstr "Affiche ce qui changerait. Rien n'est envoyé ni enregistré."
+
+msgctxt "#30135"
+msgid "Kept in memory only. Tokens and addresses are removed."
+msgstr "Conservé temporairement uniquement. Les informations privées et adresses sont retirées."
+
+msgctxt "#30143"
+msgid "0 = ignore nothing. Skips trailers and short clips."
+msgstr "0 = ne rien ignorer. Permet d'éviter les bandes-annonces et extraits courts."
+
+msgctxt "#30200"
+msgid "Accounts"
+msgstr "Comptes"
+
+msgctxt "#30201"
+msgid "Scrobbling"
+msgstr "Suivi de lecture"
+
+msgctxt "#30202"
+msgid "Rating"
+msgstr "Notation"
+
+msgctxt "#30203"
+msgid "Syncing"
+msgstr "Synchronisation"
+
+msgctxt "#30204"
+msgid "Troubleshooting"
+msgstr "Dépannage"
+
+msgctxt "#30205"
+msgid "General"
+msgstr "Général"
+
+msgctxt "#30210"
+msgid "MDBList"
+msgstr "MDBList"
+
+msgctxt "#30211"
+msgid "Simkl"
+msgstr "Simkl"
+
+msgctxt "#30212"
+msgid "WeTrakr"
+msgstr "WeTrakr"
+
+msgctxt "#30213"
+msgid "Track"
+msgstr "Suivre"
+
+msgctxt "#30214"
+msgid "Mark as watched at (%)"
+msgstr "Marquer comme vu à (%)"
+
+msgctxt "#30215"
+msgid "Rating"
+msgstr "Notation"
+
+msgctxt "#30216"
+msgid "Sync between places"
+msgstr "Synchroniser entre les services"
+
+msgctxt "#30217"
+msgid "Debug log"
+msgstr "Journal de diagnostic"
+
+msgctxt "#30218"
+msgid "Cache"
+msgstr "Cache"
+
+msgctxt "#30219"
+msgid "Ignore"
+msgstr "Ignorer"
+
+msgctxt "#30230"
+msgid "From"
+msgstr "De"
+
+msgctxt "#30231"
+msgid "To"
+msgstr "Vers"
+
+msgctxt "#30232"
+msgid "Kodi"
+msgstr "Kodi"
+
+msgctxt "#30233"
+msgid "MDBList"
+msgstr "MDBList"
+
+msgctxt "#30234"
+msgid "Simkl"
+msgstr "Simkl"
+
+msgctxt "#30235"
+msgid "The place to read from."
+msgstr "Le service d'où lire les données."
+
+msgctxt "#30236"
+msgid "The place to write to. Adds only; nothing is removed. Preview first."
+msgstr "Le service où écrire les données. Ajouts uniquement ; rien n'est supprimé. Faites un aperçu d'abord."
+
+msgctxt "#30240"
+msgid "Log in with the PIN code shown on screen, then approve it on your phone or computer."
+msgstr "Connectez-vous avec le code affiché à l'écran, puis validez sur votre téléphone ou ordinateur."
+
+msgctxt "#30238"
+msgid "Date ratings with the watch date"
+msgstr "Dater les notes avec la date de visionnage"
+
+msgctxt "#30239"
+msgid "A rating given right after watching is dated with the watch. Turn off to date it when you answer. Also used by the manual rating."
+msgstr "Une note donnée juste après avoir regardé prend la date du visionnage. Désactivez pour utiliser la date de réponse. S'applique aussi à la notation manuelle."
+
+msgctxt "#30241"
+msgid "AniList"
+msgstr "AniList"
+
+msgctxt "#30244"
+msgid "Recent items"
+msgstr "Éléments récents"
+
+msgctxt "#30245"
+msgid "Edit recent items..."
+msgstr "Modifier les éléments récents..."
+
+msgctxt "#30246"
+msgid "Also update the Kodi library"
+msgstr "Mettre aussi à jour la médiathèque Kodi"
+
+msgctxt "#30247"
+msgid "Opens the last movies, shows, seasons and episodes you played: mark them watched or unwatched, rate them or remove the rating. Changes go to the services you are logged in to."
+msgstr "Ouvre les derniers films, séries, saisons et épisodes lus : marquez-les vus ou non vus, notez-les ou supprimez la note. Les modifications sont envoyées aux services connectés."
+
+msgctxt "#30248"
+msgid "Watchlist widget"
+msgstr "Widget liste à voir"
+
+msgctxt "#30249"
+msgid "Show Simkl watchlist"
+msgstr "Afficher la liste Simkl"
+
+msgctxt "#30250"
+msgid "Show MDBList watchlist"
+msgstr "Afficher la liste MDBList"
+
+msgctxt "#30251"
+msgid "Show WeTrakr watchlist"
+msgstr "Afficher la liste WeTrakr"
+
+msgctxt "#30252"
+msgid "Refresh the watchlist now"
+msgstr "Actualiser la liste maintenant"
+
+msgctxt "#30253"
+msgid "Add Watch Tracker as a video add-on widget in your skin to get Your Next Movies and Your Next Shows. Titles in your Kodi library play; the others only show their poster."
+msgstr "Ajoutez Watch Tracker comme widget d'extension vidéo dans votre thème pour obtenir vos prochains films et séries. Les titres présents dans Kodi se lancent ; les autres n'affichent que leur affiche."
+
+msgctxt "#30255"
+msgid "Scan the QR code with your phone, approve on AniList and paste the long code AniList shows."
+msgstr "Scannez le QR code avec votre téléphone, validez sur AniList puis collez le long code affiché."
+
+msgctxt "#30256"
+msgid "Plex"
+msgstr "Plex"
+
+msgctxt "#30257"
+msgid "Choose servers and libraries..."
+msgstr "Choisir les serveurs et bibliothèques..."
+
+msgctxt "#30258"
+msgid "Nothing is synced or edited on Plex until you choose. Plex servers can be remote, relayed or shared, and each library is read separately: choose only the servers and libraries you need."
+msgstr "Rien n'est synchronisé ni modifié sur Plex tant que vous n'avez pas choisi. Les serveurs Plex peuvent être distants, relayés ou partagés, et chaque bibliothèque est lue séparément : ne choisissez que celles dont vous avez besoin."
+
+msgctxt "#30259"
+msgid "Also update Plex (the chosen libraries)"
+msgstr "Mettre aussi à jour Plex (bibliothèques choisies)"
+
+msgctxt "#30260"
+msgid "Log in with the code shown on screen at plex.tv/link. Plex is never scrobbled to; it is used by the sync and by \"Edit recent items\"."
+msgstr "Connectez-vous avec le code affiché à l'écran sur plex.tv/link. Aucun suivi automatique en direct n'est envoyé à Plex ; il sert à la synchronisation et à « Modifier les éléments récents »."
+
+msgctxt "#30261"
+msgid "TMDB"
+msgstr "TMDB"
+
+msgctxt "#30262"
+msgid "To rate on TMDB you need your own free developer app (themoviedb.org > Settings > API). Choose Log in, scan the QR code with your phone to send its API Read Access Token, then scan the second QR code to log in to your TMDB account. This add-on uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB."
+msgstr "Pour noter sur TMDB, vous devez créer votre propre application gratuite dans les réglages de themoviedb.org. Choisissez Se connecter, scannez le premier QR code avec votre téléphone pour envoyer sa clé d'accès, puis scannez le second QR code pour vous connecter à votre compte TMDB. Cette extension utilise TMDB et ses services mais n'est ni approuvée ni certifiée par TMDB."
+
+msgctxt "#30263"
+msgid "Remove my TMDB token"
+msgstr "Supprimer mon accès TMDB"
+
+msgctxt "#30264"
+msgid "IMDb rating"
+msgstr "Note IMDb"
+
+msgctxt "#30265"
+msgid "Rate the title on IMDb from your phone after you pick a rating."
+msgstr "Notez le titre sur IMDb depuis votre téléphone après avoir choisi une note."
+
+msgctxt "#30266"
+msgid "Updates"
+msgstr "Mises à jour"
+
+msgctxt "#30267"
+msgid "Get updates..."
+msgstr "Rechercher des mises à jour..."
+
+msgctxt "#30268"
+msgid "Open the latest release page on your phone or in a browser."
+msgstr "Ouvre la page de la dernière version sur votre téléphone ou dans un navigateur."

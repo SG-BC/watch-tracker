@@ -1,0 +1,322 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: hi_IN\n"
+
+msgctxt "#30100"
+msgid "Status"
+msgstr "स्थिति"
+
+msgctxt "#30102"
+msgid "Enable"
+msgstr "चालू करें"
+
+msgctxt "#30104"
+msgid "Log in"
+msgstr "लॉग इन करें"
+
+msgctxt "#30105"
+msgid "Log out"
+msgstr "लॉग आउट करें"
+
+msgctxt "#30110"
+msgid "Track movies"
+msgstr "फ़िल्में ट्रैक करें"
+
+msgctxt "#30111"
+msgid "Track episodes"
+msgstr "एपिसोड ट्रैक करें"
+
+msgctxt "#30112"
+msgid "Simkl"
+msgstr "Simkl"
+
+msgctxt "#30113"
+msgid "WeTrakr"
+msgstr "WeTrakr"
+
+msgctxt "#30114"
+msgid "Rate movies"
+msgstr "फ़िल्मों को रेट करें"
+
+msgctxt "#30115"
+msgid "Rate episodes"
+msgstr "एपिसोड को रेट करें"
+
+msgctxt "#30116"
+msgid "Rate after watching at least (%)"
+msgstr "कम से कम इतना देखने के बाद रेट करें (%)"
+
+msgctxt "#30117"
+msgid "Default rating (0 = none)"
+msgstr "डिफ़ॉल्ट रेटिंग (0 = कोई नहीं)"
+
+msgctxt "#30118"
+msgid "Preview (no changes)"
+msgstr "पूर्वावलोकन (कोई बदलाव नहीं)"
+
+msgctxt "#30119"
+msgid "Sync new changes"
+msgstr "नए बदलाव सिंक करें"
+
+msgctxt "#30120"
+msgid "Re-sync everything"
+msgstr "सब कुछ फिर से सिंक करें"
+
+msgctxt "#30121"
+msgid "Verbose logging"
+msgstr "विस्तृत लॉगिंग"
+
+msgctxt "#30122"
+msgid "View log"
+msgstr "लॉग देखें"
+
+msgctxt "#30123"
+msgid "Clear log"
+msgstr "लॉग साफ़ करें"
+
+msgctxt "#30124"
+msgid "Export log"
+msgstr "लॉग सहेजें"
+
+msgctxt "#30125"
+msgid "Upload log"
+msgstr "लॉग अपलोड करें"
+
+msgctxt "#30126"
+msgid "Clear search cache"
+msgstr "खोज कैश साफ़ करें"
+
+msgctxt "#30127"
+msgid "Ignore media shorter than (minutes)"
+msgstr "इससे छोटे वीडियो अनदेखा करें (मिनट)"
+
+msgctxt "#30128"
+msgid "Ignore folders..."
+msgstr "फ़ोल्डर अनदेखा करें..."
+
+msgctxt "#30129"
+msgid "Ignore video add-ons..."
+msgstr "वीडियो ऐड-ऑन अनदेखा करें..."
+
+msgctxt "#30133"
+msgid "MDBList always uses 80."
+msgstr "MDBList हमेशा 80 का उपयोग करता है।"
+
+msgctxt "#30134"
+msgid "Shows what would change. Nothing is sent or saved."
+msgstr "दिखाता है कि क्या बदलेगा। कुछ भी भेजा या सहेजा नहीं जाता।"
+
+msgctxt "#30135"
+msgid "Kept in memory only. Tokens and addresses are removed."
+msgstr "केवल अस्थायी रूप से रखा जाता है। निजी विवरण और पते हटा दिए जाते हैं।"
+
+msgctxt "#30143"
+msgid "0 = ignore nothing. Skips trailers and short clips."
+msgstr "0 = कुछ भी अनदेखा न करें। ट्रेलर और छोटे क्लिप छोड़ देता है।"
+
+msgctxt "#30200"
+msgid "Accounts"
+msgstr "खाते"
+
+msgctxt "#30201"
+msgid "Scrobbling"
+msgstr "देखने की ट्रैकिंग"
+
+msgctxt "#30202"
+msgid "Rating"
+msgstr "रेटिंग"
+
+msgctxt "#30203"
+msgid "Syncing"
+msgstr "सिंकिंग"
+
+msgctxt "#30204"
+msgid "Troubleshooting"
+msgstr "समस्या निवारण"
+
+msgctxt "#30205"
+msgid "General"
+msgstr "सामान्य"
+
+msgctxt "#30210"
+msgid "MDBList"
+msgstr "MDBList"
+
+msgctxt "#30211"
+msgid "Simkl"
+msgstr "Simkl"
+
+msgctxt "#30212"
+msgid "WeTrakr"
+msgstr "WeTrakr"
+
+msgctxt "#30213"
+msgid "Track"
+msgstr "ट्रैक करें"
+
+msgctxt "#30214"
+msgid "Mark as watched at (%)"
+msgstr "इतने पर देखा गया चिह्नित करें (%)"
+
+msgctxt "#30215"
+msgid "Rating"
+msgstr "रेटिंग"
+
+msgctxt "#30216"
+msgid "Sync between places"
+msgstr "सेवाओं के बीच सिंक करें"
+
+msgctxt "#30217"
+msgid "Debug log"
+msgstr "समस्या लॉग"
+
+msgctxt "#30218"
+msgid "Cache"
+msgstr "कैश"
+
+msgctxt "#30219"
+msgid "Ignore"
+msgstr "अनदेखा करें"
+
+msgctxt "#30230"
+msgid "From"
+msgstr "यहाँ से"
+
+msgctxt "#30231"
+msgid "To"
+msgstr "यहाँ तक"
+
+msgctxt "#30232"
+msgid "Kodi"
+msgstr "Kodi"
+
+msgctxt "#30233"
+msgid "MDBList"
+msgstr "MDBList"
+
+msgctxt "#30234"
+msgid "Simkl"
+msgstr "Simkl"
+
+msgctxt "#30235"
+msgid "The place to read from."
+msgstr "जहाँ से डेटा पढ़ा जाएगा।"
+
+msgctxt "#30236"
+msgid "The place to write to. Adds only; nothing is removed. Preview first."
+msgstr "जहाँ डेटा भेजा जाएगा। केवल जोड़ता है; कुछ हटाता नहीं। पहले पूर्वावलोकन देखें।"
+
+msgctxt "#30240"
+msgid "Log in with the PIN code shown on screen, then approve it on your phone or computer."
+msgstr "स्क्रीन पर दिखाए गए कोड से लॉग इन करें, फिर अपने फ़ोन या कंप्यूटर पर इसे मंज़ूरी दें।"
+
+msgctxt "#30238"
+msgid "Date ratings with the watch date"
+msgstr "रेटिंग में देखने की तारीख़ जोड़ें"
+
+msgctxt "#30239"
+msgid "A rating given right after watching is dated with the watch. Turn off to date it when you answer. Also used by the manual rating."
+msgstr "देखने के तुरंत बाद दी गई रेटिंग देखने की तारीख़ से सहेजी जाती है। जवाब देने के समय की तारीख़ रखने के लिए इसे बंद करें। मैन्युअल रेटिंग में भी लागू होता है।"
+
+msgctxt "#30241"
+msgid "AniList"
+msgstr "AniList"
+
+msgctxt "#30244"
+msgid "Recent items"
+msgstr "हाल ही के आइटम"
+
+msgctxt "#30245"
+msgid "Edit recent items..."
+msgstr "हाल ही के आइटम संपादित करें..."
+
+msgctxt "#30246"
+msgid "Also update the Kodi library"
+msgstr "Kodi लाइब्रेरी को भी अपडेट करें"
+
+msgctxt "#30247"
+msgid "Opens the last movies, shows, seasons and episodes you played: mark them watched or unwatched, rate them or remove the rating. Changes go to the services you are logged in to."
+msgstr "आपके द्वारा चलाई गई पिछली फ़िल्में, शो, सीज़न और एपिसोड खोलता है: उन्हें देखा हुआ या बिना देखा चिह्नित करें, रेट करें या रेटिंग हटाएँ। बदलाव आपकी लॉग-इन सेवाओं पर भेजे जाते हैं।"
+
+msgctxt "#30248"
+msgid "Watchlist widget"
+msgstr "वॉचलिस्ट विजेट"
+
+msgctxt "#30249"
+msgid "Show Simkl watchlist"
+msgstr "Simkl वॉचलिस्ट दिखाएँ"
+
+msgctxt "#30250"
+msgid "Show MDBList watchlist"
+msgstr "MDBList वॉचलिस्ट दिखाएँ"
+
+msgctxt "#30251"
+msgid "Show WeTrakr watchlist"
+msgstr "WeTrakr वॉचलिस्ट दिखाएँ"
+
+msgctxt "#30252"
+msgid "Refresh the watchlist now"
+msgstr "वॉचलिस्ट अभी रीफ़्रेश करें"
+
+msgctxt "#30253"
+msgid "Add Watch Tracker as a video add-on widget in your skin to get Your Next Movies and Your Next Shows. Titles in your Kodi library play; the others only show their poster."
+msgstr "अगली फ़िल्में और शो देखने के लिए अपनी थीम में Watch Tracker को वीडियो ऐड-ऑन विजेट के रूप में जोड़ें। आपकी Kodi लाइब्रेरी वाले शीर्षक चलेंगे; बाकी में केवल पोस्टर दिखेगा।"
+
+msgctxt "#30255"
+msgid "Scan the QR code with your phone, approve on AniList and paste the long code AniList shows."
+msgstr "अपने फ़ोन से QR कोड स्कैन करें, AniList पर मंज़ूरी दें और दिखाया गया लंबा कोड पेस्ट करें।"
+
+msgctxt "#30256"
+msgid "Plex"
+msgstr "Plex"
+
+msgctxt "#30257"
+msgid "Choose servers and libraries..."
+msgstr "सर्वर और लाइब्रेरी चुनें..."
+
+msgctxt "#30258"
+msgid "Nothing is synced or edited on Plex until you choose. Plex servers can be remote, relayed or shared, and each library is read separately: choose only the servers and libraries you need."
+msgstr "जब तक आप नहीं चुनते, Plex पर कुछ भी सिंक या संपादित नहीं किया जाता। Plex सर्वर दूरस्थ, रिले या साझा हो सकते हैं और हर लाइब्रेरी अलग से पढ़ी जाती है: केवल ज़रूरी सर्वर और लाइब्रेरी चुनें।"
+
+msgctxt "#30259"
+msgid "Also update Plex (the chosen libraries)"
+msgstr "Plex (चुनी गई लाइब्रेरी) को भी अपडेट करें"
+
+msgctxt "#30260"
+msgid "Log in with the code shown on screen at plex.tv/link. Plex is never scrobbled to; it is used by the sync and by \"Edit recent items\"."
+msgstr "plex.tv/link पर स्क्रीन पर दिखाए गए कोड से लॉग इन करें। Plex पर चलते समय अपने आप रिकॉर्ड नहीं भेजा जाता; इसका उपयोग सिंक और \"हाल ही के आइटम संपादित करें\" में होता है।"
+
+msgctxt "#30261"
+msgid "TMDB"
+msgstr "TMDB"
+
+msgctxt "#30262"
+msgid "To rate on TMDB you need your own free developer app (themoviedb.org > Settings > API). Choose Log in, scan the QR code with your phone to send its API Read Access Token, then scan the second QR code to log in to your TMDB account. This add-on uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB."
+msgstr "TMDB पर रेटिंग देने के लिए आपको themoviedb.org की सेटिंग में अपना मुफ़्त व्यक्तिगत ऐप बनाना होगा। लॉग इन चुनें, एक्सेस कुंजी भेजने के लिए फ़ोन से पहला QR कोड स्कैन करें, फिर अपने TMDB खाते में लॉग इन करने के लिए दूसरा QR कोड स्कैन करें। यह ऐड-ऑन TMDB और उसकी सेवाओं का उपयोग करता है, लेकिन TMDB द्वारा समर्थित या प्रमाणित नहीं है।"
+
+msgctxt "#30263"
+msgid "Remove my TMDB token"
+msgstr "मेरा TMDB कनेक्शन हटाएँ"
+
+msgctxt "#30264"
+msgid "IMDb rating"
+msgstr "IMDb रेटिंग"
+
+msgctxt "#30265"
+msgid "Rate the title on IMDb from your phone after you pick a rating."
+msgstr "रेटिंग चुनने के बाद अपने फ़ोन से IMDb पर भी रेट करें।"
+
+msgctxt "#30266"
+msgid "Updates"
+msgstr "अपडेट"
+
+msgctxt "#30267"
+msgid "Get updates..."
+msgstr "अपडेट देखें..."
+
+msgctxt "#30268"
+msgid "Open the latest release page on your phone or in a browser."
+msgstr "अपने फ़ोन या ब्राउज़र में नवीनतम संस्करण का पेज खोलें।"

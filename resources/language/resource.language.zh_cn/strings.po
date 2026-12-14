@@ -1,0 +1,322 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: zh_CN\n"
+
+msgctxt "#30100"
+msgid "Status"
+msgstr "状态"
+
+msgctxt "#30102"
+msgid "Enable"
+msgstr "启用"
+
+msgctxt "#30104"
+msgid "Log in"
+msgstr "登录"
+
+msgctxt "#30105"
+msgid "Log out"
+msgstr "退出登录"
+
+msgctxt "#30110"
+msgid "Track movies"
+msgstr "记录电影"
+
+msgctxt "#30111"
+msgid "Track episodes"
+msgstr "记录剧集"
+
+msgctxt "#30112"
+msgid "Simkl"
+msgstr "Simkl"
+
+msgctxt "#30113"
+msgid "WeTrakr"
+msgstr "WeTrakr"
+
+msgctxt "#30114"
+msgid "Rate movies"
+msgstr "为电影评分"
+
+msgctxt "#30115"
+msgid "Rate episodes"
+msgstr "为剧集评分"
+
+msgctxt "#30116"
+msgid "Rate after watching at least (%)"
+msgstr "观看至少多少后提示评分 (%)"
+
+msgctxt "#30117"
+msgid "Default rating (0 = none)"
+msgstr "默认评分 (0 = 无)"
+
+msgctxt "#30118"
+msgid "Preview (no changes)"
+msgstr "预览 (不做更改)"
+
+msgctxt "#30119"
+msgid "Sync new changes"
+msgstr "同步新更改"
+
+msgctxt "#30120"
+msgid "Re-sync everything"
+msgstr "全部重新同步"
+
+msgctxt "#30121"
+msgid "Verbose logging"
+msgstr "详细日志"
+
+msgctxt "#30122"
+msgid "View log"
+msgstr "查看日志"
+
+msgctxt "#30123"
+msgid "Clear log"
+msgstr "清除日志"
+
+msgctxt "#30124"
+msgid "Export log"
+msgstr "导出日志"
+
+msgctxt "#30125"
+msgid "Upload log"
+msgstr "上传日志"
+
+msgctxt "#30126"
+msgid "Clear search cache"
+msgstr "清除搜索缓存"
+
+msgctxt "#30127"
+msgid "Ignore media shorter than (minutes)"
+msgstr "忽略短于此长度的视频 (分钟)"
+
+msgctxt "#30128"
+msgid "Ignore folders..."
+msgstr "忽略文件夹..."
+
+msgctxt "#30129"
+msgid "Ignore video add-ons..."
+msgstr "忽略视频插件..."
+
+msgctxt "#30133"
+msgid "MDBList always uses 80."
+msgstr "MDBList 始终使用 80。"
+
+msgctxt "#30134"
+msgid "Shows what would change. Nothing is sent or saved."
+msgstr "显示将要更改的内容，不会发送或保存任何内容。"
+
+msgctxt "#30135"
+msgid "Kept in memory only. Tokens and addresses are removed."
+msgstr "仅在内存中保留，敏感凭据和地址会自动移除。"
+
+msgctxt "#30143"
+msgid "0 = ignore nothing. Skips trailers and short clips."
+msgstr "0 = 不忽略。用于跳过预告片和短视频。"
+
+msgctxt "#30200"
+msgid "Accounts"
+msgstr "账号"
+
+msgctxt "#30201"
+msgid "Scrobbling"
+msgstr "观看记录"
+
+msgctxt "#30202"
+msgid "Rating"
+msgstr "评分"
+
+msgctxt "#30203"
+msgid "Syncing"
+msgstr "同步"
+
+msgctxt "#30204"
+msgid "Troubleshooting"
+msgstr "故障排查"
+
+msgctxt "#30205"
+msgid "General"
+msgstr "常规"
+
+msgctxt "#30210"
+msgid "MDBList"
+msgstr "MDBList"
+
+msgctxt "#30211"
+msgid "Simkl"
+msgstr "Simkl"
+
+msgctxt "#30212"
+msgid "WeTrakr"
+msgstr "WeTrakr"
+
+msgctxt "#30213"
+msgid "Track"
+msgstr "记录"
+
+msgctxt "#30214"
+msgid "Mark as watched at (%)"
+msgstr "标记为已观看的进度 (%)"
+
+msgctxt "#30215"
+msgid "Rating"
+msgstr "评分"
+
+msgctxt "#30216"
+msgid "Sync between places"
+msgstr "在各服务间同步"
+
+msgctxt "#30217"
+msgid "Debug log"
+msgstr "运行日志"
+
+msgctxt "#30218"
+msgid "Cache"
+msgstr "缓存"
+
+msgctxt "#30219"
+msgid "Ignore"
+msgstr "忽略"
+
+msgctxt "#30230"
+msgid "From"
+msgstr "来源"
+
+msgctxt "#30231"
+msgid "To"
+msgstr "目标"
+
+msgctxt "#30232"
+msgid "Kodi"
+msgstr "Kodi"
+
+msgctxt "#30233"
+msgid "MDBList"
+msgstr "MDBList"
+
+msgctxt "#30234"
+msgid "Simkl"
+msgstr "Simkl"
+
+msgctxt "#30235"
+msgid "The place to read from."
+msgstr "要读取数据的服务。"
+
+msgctxt "#30236"
+msgid "The place to write to. Adds only; nothing is removed. Preview first."
+msgstr "要写入数据的服务。仅添加，不会删除任何内容。建议先预览。"
+
+msgctxt "#30240"
+msgid "Log in with the PIN code shown on screen, then approve it on your phone or computer."
+msgstr "使用屏幕上显示的验证码在手机或电脑上确认登录。"
+
+msgctxt "#30238"
+msgid "Date ratings with the watch date"
+msgstr "评分使用观看日期"
+
+msgctxt "#30239"
+msgid "A rating given right after watching is dated with the watch. Turn off to date it when you answer. Also used by the manual rating."
+msgstr "看完后立即评分将记录为观看日期。关闭则记录为评分时的日期。手动评分也适用此项。"
+
+msgctxt "#30241"
+msgid "AniList"
+msgstr "AniList"
+
+msgctxt "#30244"
+msgid "Recent items"
+msgstr "最近播放"
+
+msgctxt "#30245"
+msgid "Edit recent items..."
+msgstr "编辑最近播放..."
+
+msgctxt "#30246"
+msgid "Also update the Kodi library"
+msgstr "同时更新 Kodi 媒体库"
+
+msgctxt "#30247"
+msgid "Opens the last movies, shows, seasons and episodes you played: mark them watched or unwatched, rate them or remove the rating. Changes go to the services you are logged in to."
+msgstr "打开最近播放的电影、剧集、季和单集：可标记已看或未看、评分或移除评分。更改会同步到已登录的服务。"
+
+msgctxt "#30248"
+msgid "Watchlist widget"
+msgstr "待看清单小部件"
+
+msgctxt "#30249"
+msgid "Show Simkl watchlist"
+msgstr "显示 Simkl 待看清单"
+
+msgctxt "#30250"
+msgid "Show MDBList watchlist"
+msgstr "显示 MDBList 待看清单"
+
+msgctxt "#30251"
+msgid "Show WeTrakr watchlist"
+msgstr "显示 WeTrakr 待看清单"
+
+msgctxt "#30252"
+msgid "Refresh the watchlist now"
+msgstr "立即刷新待看清单"
+
+msgctxt "#30253"
+msgid "Add Watch Tracker as a video add-on widget in your skin to get Your Next Movies and Your Next Shows. Titles in your Kodi library play; the others only show their poster."
+msgstr "在皮肤中将 Watch Tracker 添加为视频插件小部件，即可查看待看电影和剧集。Kodi 媒体库中的内容可直接播放，其余仅显示海报。"
+
+msgctxt "#30255"
+msgid "Scan the QR code with your phone, approve on AniList and paste the long code AniList shows."
+msgstr "用手机扫描二维码，在 AniList 上授权后，粘贴页面上显示的长代码。"
+
+msgctxt "#30256"
+msgid "Plex"
+msgstr "Plex"
+
+msgctxt "#30257"
+msgid "Choose servers and libraries..."
+msgstr "选择服务器和媒体库..."
+
+msgctxt "#30258"
+msgid "Nothing is synced or edited on Plex until you choose. Plex servers can be remote, relayed or shared, and each library is read separately: choose only the servers and libraries you need."
+msgstr "在您选择之前，不会对 Plex 进行同步或修改。Plex 服务器可能是远程、中继或共享的，且每个媒体库会分别读取：请仅选择需要的服务器和媒体库。"
+
+msgctxt "#30259"
+msgid "Also update Plex (the chosen libraries)"
+msgstr "同时更新 Plex (已选媒体库)"
+
+msgctxt "#30260"
+msgid "Log in with the code shown on screen at plex.tv/link. Plex is never scrobbled to; it is used by the sync and by \"Edit recent items\"."
+msgstr "在 plex.tv/link 输入屏幕上显示的代码登录。不会向 Plex 自动发送播放记录，仅用于同步和「编辑最近播放」。"
+
+msgctxt "#30261"
+msgid "TMDB"
+msgstr "TMDB"
+
+msgctxt "#30262"
+msgid "To rate on TMDB you need your own free developer app (themoviedb.org > Settings > API). Choose Log in, scan the QR code with your phone to send its API Read Access Token, then scan the second QR code to log in to your TMDB account. This add-on uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB."
+msgstr "要在 TMDB 评分，您需要先在 themoviedb.org 的设置中创建自己的免费应用。选择登录，用手机扫描第一个二维码发送访问令牌，再扫描第二个二维码登录您的 TMDB 账号。本插件使用 TMDB 及其服务，但未获得 TMDB 的认可、认证或批准。"
+
+msgctxt "#30263"
+msgid "Remove my TMDB token"
+msgstr "移除我的 TMDB 令牌"
+
+msgctxt "#30264"
+msgid "IMDb rating"
+msgstr "IMDb 评分"
+
+msgctxt "#30265"
+msgid "Rate the title on IMDb from your phone after you pick a rating."
+msgstr "选择评分后，在手机上打开 IMDb 进行评分。"
+
+msgctxt "#30266"
+msgid "Updates"
+msgstr "更新"
+
+msgctxt "#30267"
+msgid "Get updates..."
+msgstr "检查更新..."
+
+msgctxt "#30268"
+msgid "Open the latest release page on your phone or in a browser."
+msgstr "在手机或浏览器中打开最新发布页面。"
