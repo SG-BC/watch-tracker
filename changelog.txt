@@ -1,3 +1,18 @@
+v2.0.0
+New
+- Translations for Japanese, Korean, Vietnamese, Simplified Chinese, Thai, Filipino, Indonesian, Hindi, Arabic, French, German, and Italian.
+
+Improved
+- Much faster syncing to AniList, skipping items that are already up to date.
+- Skips non-anime movies and shows when tracking and rating on AniList.
+- Uploading a log starts right away without an extra confirmation prompt and displays a QR code and link when finished.
+- Updates is now easier to reach as its own settings section.
+
+Fixed
+- Add-on icon not showing in Kodi.
+- IMDb phone rating not appearing for titles without a direct IMDb page; it now opens an IMDb search instead.
+- Rating notifications listing AniList even when a non-anime title was not matched there.
+
 v1.9.0
 New
 - Optional IMDb rating via phone scan after watching and in Edit recent items (movies, shows, and episodes).
