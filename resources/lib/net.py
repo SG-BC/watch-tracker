@@ -194,7 +194,14 @@ def summarize(res):
     for key in ('movie', 'show', 'anime', 'media'):
         item = b.get(key)
         if isinstance(item, dict):
-            bits.append('{}="{}" ({}) ids={}'.format(key, item.get('title'), item.get('year'), item.get('ids')))
+            part = '{}="{}"'.format(key, item.get('title'))
+            if item.get('year') is not None:
+                part += ' ({})'.format(item.get('year'))
+            if item.get('ids') is not None:
+                part += ' ids={}'.format(item.get('ids'))
+            elif item.get('id') is not None:
+                part += ' id={}'.format(item.get('id'))
+            bits.append(part)
     for key in ('added', 'updated', 'not_found'):
         if isinstance(b.get(key), dict):
             bits.append('{}={}'.format(key, {k: (len(v) if isinstance(v, list) else v) for k, v in b[key].items()

@@ -116,12 +116,21 @@ class WeTrakr(Provider):
         return body
 
     # ------------------------------------------------------------------ scrobbling
+    def _remember_id(self, ref, body):
+        """Keep WeTrakr's own id from the scrobble answer (media.id: movie id, or show id for episodes) in ref['native']."""
+        media = body.get('media') if isinstance(body, dict) else None
+        wid = media.get('id') if isinstance(media, dict) else None
+        if str(wid or '').isdigit():
+            ref.setdefault('native', {})[self.name] = int(wid)
+
     def _scrobble(self, action, ref, progress):
         res = self._call('POST', '/scrobble/' + action, params={'min_progress': self.watched_mark()},
                          json_data=self._payload(ref, progress))
         if res.unmatched:
             self._unmatched.add(ref_key(ref))
             log.warning('wetrakr could not identify this item; skipping it for this session')
+        if res.ok:
+            self._remember_id(ref, res.body)
         return res
 
     def start(self, ref, progress, position=None, duration=None):
