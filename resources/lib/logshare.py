@@ -6,7 +6,7 @@ import xbmc
 import xbmcgui
 import xbmcvfs
 
-from . import auth, cfg, log, net, redact
+from . import auth, cfg, log, net, qrwindow, redact
 
 PASTE_URL = 'https://paste.kodi.tv'
 EXPORT_NAME = 'watch_tracker_debug_log.txt'
@@ -55,20 +55,17 @@ def upload_log():
     if not _has_log():
         return
     report = build_report()
-    lines = report.count('\n') + 1
-    if not xbmcgui.Dialog().yesno(
-            'Upload debug log',
-            'Upload the debug log ({} lines, tokens, servers and addresses removed) to paste.kodi.tv?\n\n'
-            'Anyone with the link can read it.'.format(lines)):
-        return
     res = net.request('POST', PASTE_URL + '/documents', data=report.encode('utf-8'),
                       headers={'User-Agent': 'service.watch.tracker/{}'.format(cfg.version()),
                                'Content-Type': 'text/plain; charset=utf-8'}, timeout=20)
     key = res.body.get('key') if res.ok else None
     if key:
-        xbmcgui.Dialog().ok('Debug log uploaded',
-                            'Upload key:  [B]{}[/B]\nLink:  {}/{}\n\nSend the key or link when asking for help.'.format(
-                                key, PASTE_URL, key))
+        url = '{}/{}'.format(PASTE_URL, key)
+        note = 'Scan with your phone to open the log (key: {}). Send the key or link when asking for help.'.format(key)
+        if not qrwindow.show_qr('Debug log uploaded', url, note, button_text='Done'):
+            xbmcgui.Dialog().ok('Debug log uploaded',
+                                'Upload key:  [B]{}[/B]\nLink:  {}\n\nSend the key or link when asking for help.'.format(
+                                    key, url))
         return
     log.warning('log upload failed: {}'.format(net.summarize(res)))
     if xbmcgui.Dialog().yesno('Upload failed', 'Could not upload the log. Save it to a file instead?'):
