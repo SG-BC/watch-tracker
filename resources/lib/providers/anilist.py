@@ -155,6 +155,9 @@ class AniList(Provider):
     def accepts(self, ref):
         if ref['kind'] != 'movie' and ref.get('season') not in (None, 1):
             return False                    # an AniList entry is one season; only the first can be matched safely
+        genres = ref.get('genres')
+        if genres and not syncmap.is_anime(genres, ref.get('country'), ref.get('ids')):
+            return False
         return self._usable(ref)
 
     def _resolve_mal(self, mal_id):

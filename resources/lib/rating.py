@@ -139,7 +139,11 @@ def submit(ref, value, name, targets, when=None):
             log.error('rating via {} failed: {!r}'.format(provider.label, e))
             failed.append(provider.label)
             continue
-        (done if res.ok else failed).append(provider.label)
+        if res.ok:
+            if res.note != 'no match':
+                done.append(provider.label)
+        else:
+            failed.append(provider.label)
     if done:
         ui.notify('Rated {}: {}/10 ({})'.format(name, value, ', '.join(done)))
     if failed:

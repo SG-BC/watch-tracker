@@ -7,6 +7,7 @@ import functools
 import itertools
 import json
 import queue
+import re
 import threading
 import time
 import urllib.parse
@@ -30,6 +31,14 @@ def to_int(value, default=None):
         return int(value)
     except (TypeError, ValueError):
         return default
+
+
+def _split_tags(value):
+    if isinstance(value, (list, tuple)):
+        return [str(x).strip() for x in value if x and str(x).strip()]
+    if isinstance(value, str):
+        return [s.strip() for s in re.split(r'\s*[/,]\s*', value) if s.strip()]
+    return []
 
 
 class Session:
@@ -244,6 +253,14 @@ class PlayerMonitor(xbmc.Player):
         imdb = label('VideoPlayer.IMDBNumber')
         if imdb.startswith('tt'):
             info['_label_imdb'] = imdb
+        if not _split_tags(info.get('genre')):
+            genres = _split_tags(label('VideoPlayer.Genre'))
+            if genres:
+                info['genre'] = genres
+        if not _split_tags(info.get('country')):
+            countries = _split_tags(label('VideoPlayer.Country'))
+            if countries:
+                info['country'] = countries
         if info.get('type') != 'movie' and (
                 to_int(info.get('season'), -1) < 0 or to_int(info.get('episode'), -1) < 1):
             for text in (info.get('title'), info.get('showtitle'), label('VideoPlayer.EpisodeName')):
@@ -314,7 +331,7 @@ class PlayerMonitor(xbmc.Player):
         info = self._jsonrpc('Player.GetItem', {
             'playerid': playerid,
             'properties': ['title', 'tvshowid', 'showtitle', 'season', 'episode', 'firstaired',
-                           'premiered', 'year', 'uniqueid', 'file']}).get('item')
+                           'premiered', 'year', 'uniqueid', 'file', 'genre', 'country']}).get('item')
         if not info:
             log.debug('no item info -> nothing scrobbled')
             return None
@@ -359,7 +376,7 @@ class PlayerMonitor(xbmc.Player):
             tvshowid = to_int(info.get('tvshowid'), -1)
             if tvshowid > 0:       # the item is in the Kodi library
                 info['tvshow'] = self._jsonrpc('VideoLibrary.GetTVShowDetails', {
-                    'tvshowid': tvshowid, 'properties': ['uniqueid', 'imdbnumber', 'year']}
+                    'tvshowid': tvshowid, 'properties': ['uniqueid', 'imdbnumber', 'year', 'genre', 'country']}
                 ).get('tvshowdetails') or {}
 
         log.debug('item type={} title={!r} show={!r} S={} E={} year={} uniqueid={} lib_show={} hint={} path_ids={}'.format(
@@ -445,8 +462,14 @@ class PlayerMonitor(xbmc.Player):
                 log.debug('movie {!r}: no ids and no match by title -> ignored'.format(title))
                 return None
             log.debug('movie ids from {}: {}'.format(source if ids else 'none (title only)', ids))
-            return {'kind': 'movie', 'ids': ids, 'title': title if parsing.usable_title(title) else None, 'year': year,
-                    'native': native}
+            out = {'kind': 'movie', 'ids': ids, 'title': title if parsing.usable_title(title) else None, 'year': year,
+                   'native': native}
+            genres, country = _split_tags(info.get('genre')), _split_tags(info.get('country'))
+            if genres:
+                out['genres'] = genres
+            if country:
+                out['country'] = country
+            return out
 
         season = to_int(info.get('season'), -1)
         episode = to_int(info.get('episode'), -1)
@@ -502,6 +525,12 @@ class PlayerMonitor(xbmc.Player):
         ep_title = info.get('title') if parsing.usable_title(info.get('title')) else None
         out = {'kind': 'episode', 'ids': ids, 'season': season, 'episode': episode,
                'title': title if usable else None, 'year': year, 'episode_title': ep_title, 'native': native}
+        genres = _split_tags(tvshow.get('genre')) or _split_tags(info.get('genre'))
+        country = _split_tags(tvshow.get('country')) or _split_tags(info.get('country'))
+        if genres:
+            out['genres'] = genres
+        if country:
+            out['country'] = country
         if source != 'item (unverified)':
             raw_ep = self._tag_ids(info).get('imdb') or info.get('_label_imdb')
             ep_imdb = parsing.normalize_ids({'imdb': raw_ep}, 'show').get('imdb') if raw_ep else None
