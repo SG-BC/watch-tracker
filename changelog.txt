@@ -1,3 +1,12 @@
+v2.0.1
+New
+- Finished movies and episodes are now automatically marked watched and rated across all your chosen Plex servers and libraries.
+- Watch threshold option for Plex.
+
+Improved
+- Raised the minimum watched and rating threshold so partially watched items are not marked too early.
+- Editing recent items now updates every matching chosen Plex library on a server instead of stopping at the first match.
+
 v2.0.0
 New
 - Translations for Japanese, Korean, Vietnamese, Simplified Chinese, Thai, Filipino, Indonesian, Hindi, Arabic, French, German, and Italian.
