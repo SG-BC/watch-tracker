@@ -286,8 +286,8 @@ msgid "Also update Plex (the chosen libraries)"
 msgstr "อัปเดต Plex (คลังที่เลือก) ด้วย"
 
 msgctxt "#30260"
-msgid "Log in with the code shown on screen at plex.tv/link. Plex is never scrobbled to; it is used by the sync and by \"Edit recent items\"."
-msgstr "เข้าสู่ระบบด้วยรหัสบนหน้าจอที่ plex.tv/link ระบบจะไม่บันทึกการเล่นอัตโนมัติไปยัง Plex แต่จะใช้สำหรับการซิงค์และ \"แก้ไขรายการล่าสุด\""
+msgid "Log in with the code shown on screen at plex.tv/link. After choosing your servers and libraries, watched items and ratings are updated there too, as well as in sync and \"Edit recent items\"."
+msgstr "เข้าสู่ระบบด้วยรหัสบนหน้าจอที่ plex.tv/link หลังจากเลือกเซิร์ฟเวอร์และคลังสื่อแล้ว รายการที่ดูจบและคะแนนจะถูกอัปเดตที่นั่นด้วย รวมถึงในการซิงค์และ \"แก้ไขรายการล่าสุด\""
 
 msgctxt "#30261"
 msgid "TMDB"

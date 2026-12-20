@@ -286,8 +286,8 @@ msgid "Also update Plex (the chosen libraries)"
 msgstr "Plex (चुनी गई लाइब्रेरी) को भी अपडेट करें"
 
 msgctxt "#30260"
-msgid "Log in with the code shown on screen at plex.tv/link. Plex is never scrobbled to; it is used by the sync and by \"Edit recent items\"."
-msgstr "plex.tv/link पर स्क्रीन पर दिखाए गए कोड से लॉग इन करें। Plex पर चलते समय अपने आप रिकॉर्ड नहीं भेजा जाता; इसका उपयोग सिंक और \"हाल ही के आइटम संपादित करें\" में होता है।"
+msgid "Log in with the code shown on screen at plex.tv/link. After choosing your servers and libraries, watched items and ratings are updated there too, as well as in sync and \"Edit recent items\"."
+msgstr "plex.tv/link पर स्क्रीन पर दिखाए गए कोड से लॉग इन करें। अपने सर्वर और लाइब्रेरी चुनने के बाद, देखे गए आइटम और रेटिंग वहाँ भी अपडेट होते हैं, साथ ही सिंक और \"हाल ही के आइटम संपादित करें\" में भी।"
 
 msgctxt "#30261"
 msgid "TMDB"

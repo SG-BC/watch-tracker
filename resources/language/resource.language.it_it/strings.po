@@ -286,8 +286,8 @@ msgid "Also update Plex (the chosen libraries)"
 msgstr "Aggiorna anche Plex (librerie scelte)"
 
 msgctxt "#30260"
-msgid "Log in with the code shown on screen at plex.tv/link. Plex is never scrobbled to; it is used by the sync and by \"Edit recent items\"."
-msgstr "Accedi con il codice sullo schermo su plex.tv/link. Plex non riceve il tracciamento automatico durante la visione; si usa per la sincronizzazione e per «Modifica elementi recenti»."
+msgid "Log in with the code shown on screen at plex.tv/link. After choosing your servers and libraries, watched items and ratings are updated there too, as well as in sync and \"Edit recent items\"."
+msgstr "Accedi con il codice sullo schermo su plex.tv/link. Dopo aver scelto server e librerie, anche i titoli visti e le valutazioni vengono aggiornati lì, oltre che nella sincronizzazione e in «Modifica elementi recenti»."
 
 msgctxt "#30261"
 msgid "TMDB"

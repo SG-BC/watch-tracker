@@ -286,8 +286,8 @@ msgid "Also update Plex (the chosen libraries)"
 msgstr "Perbarui juga Plex (pustaka terpilih)"
 
 msgctxt "#30260"
-msgid "Log in with the code shown on screen at plex.tv/link. Plex is never scrobbled to; it is used by the sync and by \"Edit recent items\"."
-msgstr "Masuk dengan kode yang tampil di layar melalui plex.tv/link. Plex tidak pernah dicatat otomatis saat menonton; digunakan oleh sinkronisasi dan \"Ubah item terbaru\"."
+msgid "Log in with the code shown on screen at plex.tv/link. After choosing your servers and libraries, watched items and ratings are updated there too, as well as in sync and \"Edit recent items\"."
+msgstr "Masuk dengan kode yang tampil di layar melalui plex.tv/link. Setelah Anda memilih server dan pustaka, tontonan yang selesai serta penilaian juga diperbarui di sana, selain pada sinkronisasi dan \"Ubah item terbaru\"."
 
 msgctxt "#30261"
 msgid "TMDB"

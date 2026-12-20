@@ -286,8 +286,8 @@ msgid "Also update Plex (the chosen libraries)"
 msgstr "Plex(선택한 라이브러리)도 함께 업데이트"
 
 msgctxt "#30260"
-msgid "Log in with the code shown on screen at plex.tv/link. Plex is never scrobbled to; it is used by the sync and by \"Edit recent items\"."
-msgstr "화면에 나온 코드를 plex.tv/link에 입력해 로그인하세요. Plex에는 재생 중 자동 기록을 보내지 않으며, 동기화와 \"최근 항목 편집\"에 사용됩니다."
+msgid "Log in with the code shown on screen at plex.tv/link. After choosing your servers and libraries, watched items and ratings are updated there too, as well as in sync and \"Edit recent items\"."
+msgstr "화면에 나온 코드를 plex.tv/link에 입력해 로그인하세요. 서버와 라이브러리를 선택하면 시청 완료 항목과 평점이 그곳에도 반영되며, 동기화와 \"최근 항목 편집\"에서도 사용됩니다."
 
 msgctxt "#30261"
 msgid "TMDB"

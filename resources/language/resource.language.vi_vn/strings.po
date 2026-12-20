@@ -286,8 +286,8 @@ msgid "Also update Plex (the chosen libraries)"
 msgstr "Cập nhật luôn Plex (các thư viện đã chọn)"
 
 msgctxt "#30260"
-msgid "Log in with the code shown on screen at plex.tv/link. Plex is never scrobbled to; it is used by the sync and by \"Edit recent items\"."
-msgstr "Đăng nhập bằng mã trên màn hình tại plex.tv/link. Plex không ghi nhận tự động khi đang phát; nó chỉ dùng cho đồng bộ và \"Sửa các mục gần đây\"."
+msgid "Log in with the code shown on screen at plex.tv/link. After choosing your servers and libraries, watched items and ratings are updated there too, as well as in sync and \"Edit recent items\"."
+msgstr "Đăng nhập bằng mã trên màn hình tại plex.tv/link. Sau khi chọn máy chủ và thư viện, các mục đã xem và đánh giá cũng sẽ được cập nhật ở đó, cùng với đồng bộ và \"Sửa các mục gần đây\"."
 
 msgctxt "#30261"
 msgid "TMDB"

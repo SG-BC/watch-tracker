@@ -284,7 +284,7 @@ msgid "Also update Plex (the chosen libraries)"
 msgstr ""
 
 msgctxt "#30260"
-msgid "Log in with the code shown on screen at plex.tv/link. Plex is never scrobbled to; it is used by the sync and by \"Edit recent items\"."
+msgid "Log in with the code shown on screen at plex.tv/link. After choosing your servers and libraries, watched items and ratings are updated there too, as well as in sync and \"Edit recent items\"."
 msgstr ""
 
 msgctxt "#30261"
