@@ -246,13 +246,13 @@
                 <setting id="simkl_min_progress" type="integer" label="30112" help="30133">
                     <level>0</level>
                     <default>80</default>
-                    <constraints><minimum>50</minimum><step>1</step><maximum>100</maximum></constraints>
+                    <constraints><minimum>70</minimum><step>1</step><maximum>100</maximum></constraints>
                     <control type="slider" format="integer"><popup>false</popup></control>
                 </setting>
                 <setting id="wetrakr_min_progress" type="integer" label="30113">
                     <level>0</level>
                     <default>80</default>
-                    <constraints><minimum>50</minimum><step>1</step><maximum>100</maximum></constraints>
+                    <constraints><minimum>70</minimum><step>1</step><maximum>100</maximum></constraints>
                     <control type="slider" format="integer"><popup>false</popup></control>
                 </setting>
             </group>
@@ -272,7 +272,7 @@
                 <setting id="rate_min_percent" type="integer" label="30116">
                     <level>0</level>
                     <default>80</default>
-                    <constraints><minimum>50</minimum><step>1</step><maximum>100</maximum></constraints>
+                    <constraints><minimum>70</minimum><step>1</step><maximum>100</maximum></constraints>
                     <control type="slider" format="integer"><popup>false</popup></control>
                 </setting>
                 <setting id="rate_default" type="integer" label="30117">

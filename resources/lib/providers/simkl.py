@@ -45,7 +45,7 @@ class Simkl(Provider):
         return True
 
     def watched_mark(self):
-        return max(50, min(100, cfg.get_int('simkl_min_progress', 80)))
+        return max(70, min(100, cfg.get_int('simkl_min_progress', 80)))
 
     def fetch_username(self):
         res = self._call('GET', '/users/settings')

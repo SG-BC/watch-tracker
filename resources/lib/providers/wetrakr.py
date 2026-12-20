@@ -42,7 +42,7 @@ class WeTrakr(Provider):
         return True
 
     def watched_mark(self):
-        return max(50, min(100, cfg.get_int('wetrakr_min_progress', 80)))
+        return max(70, min(100, cfg.get_int('wetrakr_min_progress', 80)))
 
     # ------------------------------------------------------------------ account
     def fetch_username(self):
