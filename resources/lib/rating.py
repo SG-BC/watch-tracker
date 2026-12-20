@@ -128,7 +128,7 @@ def prompt(name, default=6):
     return 11 - index
 
 
-def submit(ref, value, name, targets, when=None):
+def submit(ref, value, name, targets, when=None, plex=False):
     """Send the rating to every service that supports it; one summary notification.
     `when` (epoch seconds) dates it with the watch instead of the moment the list was answered."""
     done, failed = [], []
@@ -144,6 +144,15 @@ def submit(ref, value, name, targets, when=None):
                 done.append(provider.label)
         else:
             failed.append(provider.label)
+    if plex:
+        from . import plexlive
+        try:
+            plex_done, plex_failed = plexlive.rate(ref, value, when=when)
+        except Exception as e:
+            log.error('rating via Plex failed: {!r}'.format(e))
+            plex_done, plex_failed = [], ['Plex']
+        done.extend(plex_done)
+        failed.extend(plex_failed)
     if done:
         ui.notify('Rated {}: {}/10 ({})'.format(name, value, ', '.join(done)))
     if failed:

@@ -15,7 +15,7 @@ import urllib.parse
 import xbmc
 import xbmcgui
 
-from . import cfg, ignore, journal, log, parsing, pending_ratings, providers, rating, recent, redact
+from . import cfg, ignore, journal, log, parsing, pending_ratings, plexlive, providers, rating, recent, redact
 from .providers.base import ref_key
 
 START_SETTLE_SECONDS = 1.0     # like script.trakt: let a resume seek happen before reading the position
@@ -50,6 +50,9 @@ class Session:
         self.ref = None
         self.providers = []        # names of the services this playback is reported to
         self.rate_only = []        # ratings-only services (TMDB): offered the rating prompt, never scrobbled to
+        self.plex = False          # update chosen Plex servers/libraries after watching / rating
+        self.from_plex = bool(info.get('_from_plex'))
+        self.start_ts = time.time()
         self.last_time = 0.0
         self.total_time = 0.0
         self.armed = False
@@ -92,6 +95,7 @@ class PlayerMonitor(xbmc.Player):
         self._rating_lock = threading.Lock()
         self._jobs = queue.Queue()
         self._workers = {p.name: _Worker(p.name, functools.partial(self._provider_job, p)) for p in providers.ALL}
+        self._plex_worker = _Worker('plex', self._plex_job)
         self._main = threading.Thread(target=self._run, name='tracker-main', daemon=True)
         self._main.start()
 
@@ -193,6 +197,7 @@ class PlayerMonitor(xbmc.Player):
         self._main.join(timeout=4)
         for w in self._workers.values():
             w.thread.join(timeout=3)
+        self._plex_worker.thread.join(timeout=3)
 
     # ------------------------------------------------------------------ item info (callback thread)
     @staticmethod
@@ -315,6 +320,7 @@ class PlayerMonitor(xbmc.Player):
         except Exception:
             pass
         if 'X-Plex-' in (playing or ''):
+            info['_from_plex'] = True
             found.append(('plex.current_path', self._window().getProperty('videoinfo.current_path')))
         out, seen = [], set()
         for label, p in found:
@@ -545,6 +551,7 @@ class PlayerMonitor(xbmc.Player):
             if job is None:
                 for w in self._workers.values():
                     w.queue.put(None)
+                self._plex_worker.queue.put(None)
                 return
             try:
                 action, session, progress = job
@@ -570,6 +577,8 @@ class PlayerMonitor(xbmc.Player):
                 session.info.get('showtitle') or session.info.get('title')))
             return
         log.debug('ref {}'.format(session.ref))
+        if plexlive.ready() and plexlive.accepts(session.ref):
+            session.plex = True
         with self._lock:
             still_playing = self._session is session
         if still_playing:
@@ -587,10 +596,12 @@ class PlayerMonitor(xbmc.Player):
     def _do_stop(self, session, progress):
         if session.ref is not None:
             recent.record(session.ref, session.stop_ts or time.time(), progress)      # for the manual editor
-        if session.ref is None or not (session.providers or session.rate_only or rating.imdb_enabled()):
+        if session.ref is None or not (session.providers or session.rate_only or session.plex or rating.imdb_enabled()):
             return
         for name in session.providers:
             self._workers[name].queue.put(('stop', session, progress))
+        if session.plex and progress >= plexlive.watched_mark():
+            self._plex_worker.queue.put((session, progress))
         self._maybe_rate(session, progress)
 
     def _do_recover(self):
@@ -605,6 +616,11 @@ class PlayerMonitor(xbmc.Player):
                 journal.done(entry['session'], name)
             else:
                 self._workers[name].queue.put(('recover', entry, 0))
+
+    def _plex_job(self, session, progress):
+        if session.from_plex and plexlive.SETTLE_SECONDS > 0:
+            self._abort.wait(plexlive.SETTLE_SECONDS)
+        plexlive.mark_watched(session.ref, start_ts=session.start_ts, stop_ts=session.stop_ts)
 
     # ------------------------------------------------------------------ per-service workers
     def _provider_job(self, provider, action, payload, progress):
@@ -673,7 +689,7 @@ class PlayerMonitor(xbmc.Player):
         if progress < cfg.get_int('rate_min_percent', 80):
             return
         targets = [providers.get(n) for n in session.providers + session.rate_only if providers.get(n).rating_supported(kind)]
-        if not targets and not rating.imdb_enabled():
+        if not targets and not session.plex and not rating.imdb_enabled():
             return
         threading.Thread(target=self._rating_thread, args=(session, targets), name='tracker-rate',
                          daemon=True).start()
@@ -689,11 +705,12 @@ class PlayerMonitor(xbmc.Player):
             return
         try:
             name = rating.display_name(session.info, session.ref)
-            if targets:
+            if targets or session.plex:
                 value = rating.prompt(name, cfg.get_int('rate_default', 6))
                 if value:
                     rating.submit(session.ref, value, name, targets,
-                                  when=session.stop_ts if cfg.get_bool('rating_date', True) else None)
+                                  when=session.stop_ts if cfg.get_bool('rating_date', True) else None,
+                                  plex=session.plex)
                     if rating.imdb_enabled():
                         rating.show_imdb(session.ref, name, value)
             elif rating.imdb_enabled():

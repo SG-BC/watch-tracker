@@ -7,7 +7,7 @@ import time
 
 import xbmcgui
 
-from . import cfg, kodimap, kodisync, log, manualmap, plexapi, plexmap, providers, rating, recent, ui
+from . import cfg, kodimap, kodisync, log, manualmap, plexapi, plexlive, providers, rating, recent, ui
 
 WATCH, UNWATCH, RATE, IMDB_RATE, UNRATE = 'Mark as Watched', 'Mark as Unwatched', 'Rate...', 'IMDb rating', 'Remove rating'
 
@@ -63,27 +63,6 @@ def _plex_wanted():
     return cfg.get_bool('edit_update_plex', True) and plexapi.ready() is None
 
 
-def _plex_find(server, libraries, entry):
-    """-> (record, episodes) on one server: the movie / show (Kodi-shaped row) found in the chosen libraries by a
-    title search checked against the ids, and for a show its episodes {(season, episode): row}."""
-    base = manualmap.item(entry)
-    if base is None:
-        return None, {}
-    kind = 'movie' if entry['kind'] == 'movie' else 'show'
-    lib = plexmap.Library(server.name)
-    for chosen in libraries:
-        if chosen.get('type') == kind:
-            rows = server.pages('/library/sections/{}/all'.format(chosen['key']),
-                                {'type': 1 if kind == 'movie' else 2, 'includeGuids': 1, 'title': entry.get('title') or ''})
-            (lib.add_movies if kind == 'movie' else lib.add_shows)(rows)
-    index = lib.index()
-    record = index.movie(base) if kind == 'movie' else index.show(base)
-    if record is None or kind == 'movie':
-        return record, {}
-    lib.add_episodes(server.pages('/library/metadata/{}/allLeaves'.format(record['tvshowid']), {'includeGuids': 1}))
-    return record, {(e['season'], e['episode']): e for e in lib.episodes}
-
-
 def _plex_calls(entry, action, record, episodes, scope, rating, when):
     """-> [(Server method name, args)] for one server."""
     if entry['kind'] == 'movie':
@@ -124,11 +103,13 @@ def _apply_plex(entry, action, scope='one', rating=None, when=None):
     for server, libraries in targets:
         label = 'Plex ({})'.format(server.name)
         try:
-            record, episodes = _plex_find(server, libraries, entry)
-            if record is None:
+            matches = plexlive.find_all(server, libraries, entry)
+            if not matches:
                 log.debug('plex {}: {} is not in the chosen libraries'.format(server.name, manualmap.label(entry)))
                 continue
-            calls = _plex_calls(entry, action, record, episodes, scope, rating, when)
+            calls = []
+            for record, episodes in matches:
+                calls.extend(_plex_calls(entry, action, record, episodes, scope, rating, when))
             results = [getattr(server, name)(*args) for name, args in calls]
         except plexapi.ServerDown as e:
             log.debug('plex edit: {}'.format(e))

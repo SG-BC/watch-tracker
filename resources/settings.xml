@@ -255,6 +255,12 @@
                     <constraints><minimum>70</minimum><step>1</step><maximum>100</maximum></constraints>
                     <control type="slider" format="integer"><popup>false</popup></control>
                 </setting>
+                <setting id="plex_min_progress" type="integer" label="30256">
+                    <level>0</level>
+                    <default>80</default>
+                    <constraints><minimum>70</minimum><step>1</step><maximum>100</maximum></constraints>
+                    <control type="slider" format="integer"><popup>false</popup></control>
+                </setting>
             </group>
         </category>
         <category id="rating" label="30202">
