@@ -1,7 +1,7 @@
 """Settings button "Choose Plex servers and libraries...": pick the servers, then the movie / show libraries of each.
 
 Nothing is synced or edited on Plex until something is chosen. Every server line says whether it is owned or
-shared; no server is contacted until it is picked, and the warning comes first. The choice is saved in the
+shared; no server is contacted until it is picked. The choice is saved in the
 profile (plex_libraries.json: server id + library key, no tokens)."""
 import threading
 
@@ -27,7 +27,6 @@ def _choose():
     if not plexapi.logged_in():
         dialog.ok('Plex', 'Log in to Plex first (Accounts > Plex > Log in).')
         return
-    dialog.ok('Plex servers and libraries', plexapi.WARNING)
     progress = xbmcgui.DialogProgress()
     progress.create('Plex', 'Finding your servers...')
     try:
