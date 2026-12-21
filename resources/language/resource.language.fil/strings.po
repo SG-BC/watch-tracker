@@ -278,8 +278,8 @@ msgid "Choose servers and libraries..."
 msgstr "Pumili ng mga server at library..."
 
 msgctxt "#30258"
-msgid "Nothing is synced or edited on Plex until you choose. Plex servers can be remote, relayed or shared, and each library is read separately: choose only the servers and libraries you need."
-msgstr "Walang isi-sync o babaguhin sa Plex hangga't hindi ka pumipili. Ang mga server sa Plex ay maaaring malayo, relayed o nakabahagi, at hiwalay na binabasa ang bawat library: piliin lang ang kailangan mo."
+msgid "Nothing is synced or edited on Plex until you choose. A server can have many libraries and each one is checked separately, so choose only the main libraries you use most."
+msgstr "Walang isi-sync o babaguhin sa Plex hangga't hindi ka pumipili. Maaaring maraming library ang isang server at hiwalay na sinusuri ang bawat isa, kaya piliin lang ang mga pangunahing library na pinakamadalas mong gamitin."
 
 msgctxt "#30259"
 msgid "Also update Plex (the chosen libraries)"

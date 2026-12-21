@@ -32,9 +32,9 @@ TIMEOUT = 20
 TRY_TIMEOUT = 5             # an address never seen to answer, while another one is left to try
 KINDS = ('movie', 'show')  # library types we sync
 
-WARNING = ('Plex servers can be remote, relayed or shared, and each library is read separately. Syncing several '
-           'servers or libraries can take a long time, and a server may slow down or refuse requests if asked too '
-           'much. Choose only the servers and libraries you need.')
+WARNING = ('Plex servers can have many libraries, and each chosen library is checked separately. '
+           'Selecting too many can take a long time or slow down a server. '
+           'Choose only the main libraries you use most.')
 NONE_CHOSEN = 'Choose Plex servers and libraries in the settings first (Accounts > Plex).'
 
 

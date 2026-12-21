@@ -278,8 +278,8 @@ msgid "Choose servers and libraries..."
 msgstr "Chọn máy chủ và thư viện..."
 
 msgctxt "#30258"
-msgid "Nothing is synced or edited on Plex until you choose. Plex servers can be remote, relayed or shared, and each library is read separately: choose only the servers and libraries you need."
-msgstr "Chưa có gì được đồng bộ hoặc sửa trên Plex cho đến khi bạn chọn. Máy chủ Plex có thể ở xa, chuyển tiếp hoặc được chia sẻ, và từng thư viện được đọc riêng: chỉ chọn máy chủ và thư viện bạn cần."
+msgid "Nothing is synced or edited on Plex until you choose. A server can have many libraries and each one is checked separately, so choose only the main libraries you use most."
+msgstr "Chưa có gì được đồng bộ hoặc chỉnh sửa trên Plex cho đến khi bạn chọn. Một máy chủ có thể có nhiều thư viện và mỗi thư viện được kiểm tra riêng, nên chỉ chọn những thư viện chính bạn hay dùng nhất."
 
 msgctxt "#30259"
 msgid "Also update Plex (the chosen libraries)"

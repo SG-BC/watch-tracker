@@ -278,8 +278,8 @@ msgid "Choose servers and libraries..."
 msgstr "Scegli server e librerie..."
 
 msgctxt "#30258"
-msgid "Nothing is synced or edited on Plex until you choose. Plex servers can be remote, relayed or shared, and each library is read separately: choose only the servers and libraries you need."
-msgstr "Nulla viene sincronizzato o modificato su Plex finché non scegli. I server Plex possono essere remoti, inoltrati o condivisi e ogni libreria viene letta separatamente: scegli solo ciò che ti serve."
+msgid "Nothing is synced or edited on Plex until you choose. A server can have many libraries and each one is checked separately, so choose only the main libraries you use most."
+msgstr "Nulla viene sincronizzato o modificato su Plex finché non scegli. Un server può avere molte librerie e ciascuna viene controllata separatamente, quindi scegli solo le librerie principali che usi di più."
 
 msgctxt "#30259"
 msgid "Also update Plex (the chosen libraries)"
