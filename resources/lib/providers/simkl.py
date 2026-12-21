@@ -7,7 +7,7 @@ import re
 import threading
 import time
 
-from .. import auth, cache, cfg, log, net, parsing, status, ui
+from .. import auth, cache, cfg, log, net, parsing, status, syncmap, ui
 from .base import Provider, ref_key
 
 MIN_INTERVAL = 1.1          # Simkl allows 1 POST per second
@@ -220,9 +220,9 @@ class Simkl(Provider):
         found = re.search(r'/(?:tv|anime)/(\d+)', res.headers.get('location') or '')
         return int(found.group(1)) if found else None
 
-    def resolve_ids(self, kind, ids):
-        """Bridge external ids (anilist/mal <-> imdb/tmdb/tvdb) through Simkl /redirect + Cloudflare-cached detail
-        endpoint. Cached on disk; returns {} when Simkl is not logged in or cannot resolve."""
+    def resolve_info(self, kind, ids):
+        """Bridge external ids (anilist/mal <-> imdb/tmdb/tvdb) and anime metadata through Simkl /redirect +
+        Cloudflare-cached detail endpoint. Cached on disk; returns {'ids': {...}, 'anime': True|False|None} or {}."""
         if not ids or not self.logged_in():
             return {}
         order = ('anilist', 'mal', 'imdb', 'tmdb') if kind == 'movie' else ('anilist', 'mal', 'imdb', 'tmdb', 'tvdb')
@@ -230,10 +230,10 @@ class Simkl(Provider):
         if not picked:
             return {}
         key, val = picked
-        ckey = 'simkl|bridge|{}|{}|{}'.format(kind, key, val)
+        ckey = 'simkl|meta|{}|{}|{}'.format(kind, key, val)
         cached = cache.get(ckey)
         if cached is not None:
-            return dict(cached)
+            return {'ids': dict(cached.get('ids') or {}), 'anime': cached.get('anime')} if cached else {}
         net.check_cancel()
         params = {'to': 'simkl', key: val}
         if key == 'tmdb':
@@ -252,7 +252,8 @@ class Simkl(Provider):
             if detail.status == 404:
                 cache.put(ckey, {})
             return {}
-        raw = detail.body.get('ids') if isinstance(detail.body, dict) else {}
+        body = detail.body if isinstance(detail.body, dict) else {}
+        raw = body.get('ids')
         found = {}
         if isinstance(raw, dict):
             norm = parsing.normalize_ids(raw, 'movie' if kind == 'movie' else 'show')
@@ -264,9 +265,21 @@ class Simkl(Provider):
                 v = raw.get(k)
                 if v not in (None, '', 0, '0') and str(v).isdigit():
                     found[k] = int(v)
-        cache.put(ckey, found)
-        log.debug('simkl bridge {} {}={} -> {}'.format(kind, key, val, found or 'no ids'))
-        return dict(found)
+        genres = body.get('genres')
+        if cat == 'anime' or found.get('anilist') or found.get('mal'):
+            anime = True
+        elif genres:
+            anime = syncmap.is_anime(genres, body.get('country'), found)
+        else:
+            anime = None
+        entry = {'ids': found, 'anime': anime}
+        cache.put(ckey, entry)
+        log.debug('simkl bridge {} {}={} -> {} anime={}'.format(kind, key, val, found or 'no ids', anime))
+        return {'ids': dict(found), 'anime': anime}
+
+    def resolve_ids(self, kind, ids):
+        """Bridge external ids (anilist/mal <-> imdb/tmdb/tvdb) through Simkl. Cached on disk."""
+        return dict(self.resolve_info(kind, ids).get('ids') or {})
 
     @staticmethod
     def _aired(rows, anime=False):

@@ -2,7 +2,7 @@
 Free tier: 1,000 requests/day. Auth: OAuth device flow (PIN code), Bearer token."""
 import time
 
-from .. import cache, cfg, log, net, parsing, status, ui
+from .. import cache, cfg, log, net, parsing, status, syncmap, ui
 from .base import Provider
 
 MAX_WAIT = 10
@@ -149,6 +149,55 @@ class MDBList(Provider):
         cache.put(key, ids)
         log.debug('title search {} "{}" ({}) -> {}'.format(mediatype, title, year, ids or 'no match'))
         return ids
+
+    def resolve_info(self, kind, ids):
+        """Look up media metadata and anime status via MDBList GET /{source}/{type}/{id}.
+        Cached on disk; returns {'ids': {...}, 'anime': True|False|None} or {}."""
+        if not ids or not self.logged_in():
+            return {}
+        mediatype = 'movie' if kind == 'movie' else 'show'
+        order = ('tmdb', 'imdb') if mediatype == 'movie' else ('tmdb', 'imdb', 'tvdb')
+        picked = next(((k, ids[k]) for k in order if ids.get(k)), None)
+        if not picked:
+            return {}
+        key, val = picked
+        ckey = 'mdblist|meta|{}|{}|{}'.format(mediatype, key, val)
+        cached = cache.get(ckey)
+        if cached is not None:
+            return {'ids': dict(cached.get('ids') or {}), 'anime': cached.get('anime')} if cached else {}
+        net.check_cancel()
+        res = self._request('GET', '/{}/{}/{}'.format(key, mediatype, val))
+        if res.status == 404:
+            cache.put(ckey, {})
+            return {}
+        if not res.ok:
+            return {}
+        body = res.body if isinstance(res.body, dict) else {}
+        raw = dict(body.get('ids') or {}) if isinstance(body.get('ids'), dict) else {}
+        for src, dst in (('imdb_id', 'imdb'), ('tmdbid', 'tmdb'), ('tvdbid', 'tvdb'), ('malid', 'mal')):
+            if body.get(src) not in (None, '', 0, '0'):
+                raw.setdefault(dst, body[src])
+        found = {}
+        norm = parsing.normalize_ids(raw, mediatype)
+        keep = ('imdb', 'tmdb') if mediatype == 'movie' else ('imdb', 'tmdb', 'tvdb')
+        for k in keep:
+            if norm.get(k):
+                found[k] = norm[k]
+        for k in ('anilist', 'mal'):
+            v = raw.get(k)
+            if v not in (None, '', 0, '0') and str(v).isdigit():
+                found[k] = int(v)
+        genres = body.get('genres')
+        if found.get('anilist') or found.get('mal'):
+            anime = True
+        elif genres:
+            anime = syncmap.is_anime(genres, body.get('country'), found)
+        else:
+            anime = None
+        entry = {'ids': found, 'anime': anime}
+        cache.put(ckey, entry)
+        log.debug('mdblist meta {} {}={} -> {} anime={}'.format(mediatype, key, val, found or 'no ids', anime))
+        return {'ids': dict(found), 'anime': anime}
 
     # ------------------------------------------------------------------ sync writes (Simkl-shaped payloads in)
     def _convert(self, payload):

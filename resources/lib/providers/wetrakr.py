@@ -6,7 +6,7 @@ WeTrakr resolves ids server-side and accepts title + year, so no search is neede
 import json
 import time
 
-from .. import cfg, log, net, status, syncmap, ui
+from .. import cache, cfg, log, net, parsing, status, syncmap, ui
 from .base import Provider, ref_key
 
 PAGE = 100
@@ -376,6 +376,76 @@ class WeTrakr(Provider):
             if rows:
                 out[key] = rows
         return out
+
+    def resolve_info(self, kind, ids, native_id=None):
+        """Look up media metadata and anime status via WeTrakr. Cached on disk;
+        returns {'ids': {...}, 'anime': True|False|None} or {}."""
+        if not self.logged_in():
+            return {}
+        mediatype = 'movie' if kind == 'movie' else 'show'
+        ids = ids or {}
+        key, val = None, None
+        if native_id:
+            ckey = 'wetrakr|meta|{}|id|{}'.format(mediatype, native_id)
+        else:
+            order = ('tmdb', 'imdb') if mediatype == 'movie' else ('tmdb', 'imdb', 'tvdb')
+            picked = next(((k, ids[k]) for k in order if ids.get(k)), None)
+            if not picked:
+                return {}
+            key, val = picked
+            ckey = 'wetrakr|meta|{}|{}|{}'.format(mediatype, key, val)
+        cached = cache.get(ckey)
+        if cached is not None:
+            return {'ids': dict(cached.get('ids') or {}), 'anime': cached.get('anime')} if cached else {}
+        wid = native_id
+        if not wid:
+            net.check_cancel()
+            params = {'type': mediatype} if key == 'tmdb' else None
+            res = self._call('GET', '/media/external/{}/{}'.format(key, val), params=params)
+            if res.status == 404:
+                cache.put(ckey, {})
+                return {}
+            if not res.ok:
+                return {}
+            wid = self._data(res).get('id')
+            if not str(wid or '').isdigit():
+                cache.put(ckey, {})
+                return {}
+            wid = int(wid)
+        net.check_cancel()
+        endpoint = '/movies/{}'.format(wid) if mediatype == 'movie' else '/shows/{}'.format(wid)
+        res = self._call('GET', endpoint)
+        if res.status == 404:
+            cache.put(ckey, {})
+            return {}
+        if not res.ok:
+            return {}
+        data = self._data(res) if isinstance(self._data(res), dict) else {}
+        raw = dict(data.get('ids') or {}) if isinstance(data.get('ids'), dict) else {}
+        if raw.get('myanimelist') and not raw.get('mal'):
+            raw['mal'] = raw['myanimelist']
+        found = {}
+        norm = parsing.normalize_ids(raw, mediatype)
+        keep = ('imdb', 'tmdb') if mediatype == 'movie' else ('imdb', 'tmdb', 'tvdb')
+        for k in keep:
+            if norm.get(k):
+                found[k] = norm[k]
+        for k in ('anilist', 'mal'):
+            v = raw.get(k)
+            if v not in (None, '', 0, '0') and str(v).isdigit():
+                found[k] = int(v)
+        genres = data.get('genres')
+        country = data.get('origin_country') or data.get('country')
+        if found.get('anilist') or found.get('mal'):
+            anime = True
+        elif genres:
+            anime = syncmap.is_anime(genres, country, found)
+        else:
+            anime = None
+        entry = {'ids': found, 'anime': anime}
+        cache.put(ckey, entry)
+        log.debug('wetrakr meta {} id={} -> {} anime={}'.format(mediatype, wid, found or 'no ids', anime))
+        return {'ids': dict(found), 'anime': anime}
 
     # ------------------------------------------------------------------ episode lists (manual "up to" marks)
     @staticmethod

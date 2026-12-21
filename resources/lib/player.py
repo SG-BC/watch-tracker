@@ -260,10 +260,22 @@ class PlayerMonitor(xbmc.Player):
             info['_label_imdb'] = imdb
         if not _split_tags(info.get('genre')):
             genres = _split_tags(label('VideoPlayer.Genre'))
+            if not genres:
+                tag = self._safe(self.getVideoInfoTag, None)
+                if tag is not None:
+                    g_fn = getattr(tag, 'getGenres', None) or getattr(tag, 'getGenre', None)
+                    if g_fn:
+                        genres = _split_tags(self._safe(g_fn, None))
             if genres:
                 info['genre'] = genres
         if not _split_tags(info.get('country')):
             countries = _split_tags(label('VideoPlayer.Country'))
+            if not countries:
+                tag = self._safe(self.getVideoInfoTag, None)
+                if tag is not None:
+                    c_fn = getattr(tag, 'getCountries', None) or getattr(tag, 'getCountry', None)
+                    if c_fn:
+                        countries = _split_tags(self._safe(c_fn, None))
             if countries:
                 info['country'] = countries
         if info.get('type') != 'movie' and (
@@ -385,10 +397,10 @@ class PlayerMonitor(xbmc.Player):
                     'tvshowid': tvshowid, 'properties': ['uniqueid', 'imdbnumber', 'year', 'genre', 'country']}
                 ).get('tvshowdetails') or {}
 
-        log.debug('item type={} title={!r} show={!r} S={} E={} year={} uniqueid={} lib_show={} hint={} path_ids={}'.format(
+        log.debug('item type={} title={!r} show={!r} S={} E={} year={} uniqueid={} lib_show={} hint={} path_ids={} genres={} country={}'.format(
             info['type'], info.get('title'), info.get('showtitle'), info.get('season'), info.get('episode'),
             info.get('year'), info.get('uniqueid'), (info.get('tvshow') or {}).get('uniqueid'),
-            info['_hint_ids'], info['_path_ids']))
+            info['_hint_ids'], info['_path_ids'], info.get('genre'), info.get('country')))
         return info
 
     # ------------------------------------------------------------------ identification (worker thread)
@@ -603,7 +615,8 @@ class PlayerMonitor(xbmc.Player):
                 session.rate_only.append(p.name)
             else:
                 session.providers.append(p.name)
-                self._workers[p.name].queue.put(('start', session, progress))
+                if p.scrobbles_start:
+                    self._workers[p.name].queue.put(('start', session, progress))
 
     def _do_stop(self, session, progress):
         if session.ref is not None:

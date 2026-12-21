@@ -104,6 +104,7 @@ class AniList(Provider):
     name = 'anilist'
     label = 'AniList'
     batch_size = 25             # one item = two paced requests; keep a sync batch short and cancellable
+    scrobbles_start = False
 
     def enabled(self):
         if not cfg.get_bool('anilist_enabled', False):
@@ -181,7 +182,7 @@ class AniList(Provider):
             cache.put(key, hit)
         return (int(hit['id']) if hit.get('id') else None), None
 
-    def _resolve(self, kind, title, year, ids):
+    def _resolve(self, kind, title, year, ids, check_anime=False, native=None):
         """-> (AniList media id or None, error Result or None). Never caches or swallows HTTP/rate-limit errors."""
         ids = ids or {}
         if ids.get('anilist'):
@@ -190,15 +191,45 @@ class AniList(Provider):
             found, err = self._resolve_mal(ids['mal'])
             if found or err is not None:
                 return found, err
-        if any(ids.get(k) for k in ('imdb', 'tmdb', 'tvdb')):
+        has_ext = any(ids.get(k) for k in ('imdb', 'tmdb', 'tvdb'))
+        verdict = None
+        if has_ext:
             from . import simkl as simkl_mod
-            bridged = simkl_mod.PROVIDER.resolve_ids(kind, ids)
+            info = simkl_mod.PROVIDER.resolve_info(kind, ids)
+            bridged = info.get('ids') or {}
             if bridged.get('anilist'):
                 return int(bridged['anilist']), None
             if bridged.get('mal'):
                 found, err = self._resolve_mal(bridged['mal'])
                 if found or err is not None:
                     return found, err
+            if info.get('anime') is False:
+                log.debug('anilist: non-anime confirmed by simkl -> skipped')
+                return None, None
+            verdict = info.get('anime')
+        if check_anime and verdict is None:
+            from . import mdblist as mdblist_mod, wetrakr as wetrakr_mod
+            checks = []
+            if has_ext:
+                checks.append(('mdblist', lambda: mdblist_mod.PROVIDER.resolve_info(kind, ids)))
+            wt_id = (native or {}).get('wetrakr')
+            if has_ext or wt_id:
+                checks.append(('wetrakr', lambda: wetrakr_mod.PROVIDER.resolve_info(kind, ids, native_id=wt_id)))
+            for src_name, fetch in checks:
+                info = fetch()
+                bridged = info.get('ids') or {}
+                if bridged.get('anilist'):
+                    return int(bridged['anilist']), None
+                if bridged.get('mal'):
+                    found, err = self._resolve_mal(bridged['mal'])
+                    if found or err is not None:
+                        return found, err
+                if info.get('anime') is False:
+                    log.debug('anilist: non-anime confirmed by {} -> skipped'.format(src_name))
+                    return None, None
+                if info.get('anime') is True:
+                    verdict = True
+                    break
         if not (title and year):
             return None, None
         key = 'anilist|{}|{}|{}'.format(kind, parsing.normalize(title), year)
@@ -280,7 +311,8 @@ class AniList(Provider):
 
     def _watched(self, ref, when):
         kind = 'movie' if ref['kind'] == 'movie' else 'show'
-        media_id, err = self._resolve(kind, ref.get('title'), ref.get('year'), ref.get('ids'))
+        media_id, err = self._resolve(kind, ref.get('title'), ref.get('year'), ref.get('ids'),
+                                      check_anime=not ref.get('genres'), native=ref.get('native'))
         if err is not None:
             return err
         if media_id is None:
@@ -308,7 +340,8 @@ class AniList(Provider):
 
     def rate(self, ref, value, when=None):
         kind = 'movie' if ref['kind'] == 'movie' else 'show'
-        media_id, err = self._resolve(kind, ref.get('title'), ref.get('year'), ref.get('ids'))
+        media_id, err = self._resolve(kind, ref.get('title'), ref.get('year'), ref.get('ids'),
+                                      check_anime=not ref.get('genres'), native=ref.get('native'))
         if err is not None:
             return err
         if media_id is None:

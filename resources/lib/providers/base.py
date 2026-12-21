@@ -12,6 +12,7 @@ class Provider:
     title_only_fallback = False     # can match by title alone when the item has no ids and no year
     batch_size = 1000               # events per sync call (slow services use less, so a sync stays cancellable)
     ratings_only = False            # takes ratings only (TMDB): offered the rating prompt, never scrobbled to or marked watched
+    scrobbles_start = True          # send / log playback start (False for services with no scrobble-start call)
 
     # ------------------------------------------------------------------ account
     @property
