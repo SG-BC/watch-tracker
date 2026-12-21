@@ -3,12 +3,26 @@
 Nothing is synced or edited on Plex until something is chosen. Every server line says whether it is owned or
 shared; no server is contacted until it is picked, and the warning comes first. The choice is saved in the
 profile (plex_libraries.json: server id + library key, no tokens)."""
+import threading
+
 import xbmcgui
 
-from . import log, plexapi, ui
+from . import log, net, plexapi, ui
+
+_choosing = threading.Lock()
 
 
 def choose():
+    if not _choosing.acquire(blocking=False):
+        ui.notify('Plex server setup is already open')
+        return
+    try:
+        _choose()
+    finally:
+        _choosing.release()
+
+
+def _choose():
     dialog = xbmcgui.Dialog()
     if not plexapi.logged_in():
         dialog.ok('Plex', 'Log in to Plex first (Accounts > Plex > Log in).')
@@ -33,17 +47,31 @@ def choose():
     if picked is None:
         return
     choice = []
-    for i in picked:
+    for idx, i in enumerate(picked, 1):
         server = servers[i]
         if not server.connect():
             ui.notify('{}: no address listed, skipped'.format(server.name), error=True)
             continue
+        base_pct = int((idx - 1) * 100 / max(1, len(picked)))
+        step_pct = max(1, int(50 / max(1, len(picked))))
+        progress = xbmcgui.DialogProgress()
+        progress.create('Plex', 'Connecting to {} ({}/{})...\nFinding a working address...'.format(server.name, idx, len(picked)))
+        progress.update(base_pct, 'Connecting to {} ({}/{})...\nFinding a working address...'.format(server.name, idx, len(picked)))
         try:
-            sections = server.sections()
+            sections = server.sections(
+                cancel=progress.iscanceled,
+                on_status=lambda msg: progress.update(
+                    min(99, base_pct + step_pct),
+                    'Connecting to {} ({}/{})...\n{}...'.format(server.name, idx, len(picked), msg[0].upper() + msg[1:])),
+            )
+        except net.Cancelled:
+            return                                      # cancelled: keep the previous choice
         except plexapi.ServerDown as e:
             log.debug('plex sections: {}'.format(e))
             ui.notify('{}: could not list its libraries'.format(server.name), error=True)
             continue
+        finally:
+            progress.close()
         if not sections:
             ui.notify('{}: no movie or show libraries'.format(server.name))
             continue

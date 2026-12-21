@@ -14,6 +14,8 @@
 Never logs addresses or tokens: log lines name the server and the path only (and go through redact anyway)."""
 import json
 import os
+import queue
+import threading
 import time
 import uuid
 
@@ -27,7 +29,7 @@ PAGE = 200                 # rows per page; halved (down to MIN_PAGE) when a pag
 MIN_PAGE = 25
 PACE = 0.5                 # seconds between two requests to the same server
 TIMEOUT = 20
-TRY_TIMEOUT = 8             # an address never seen to answer, while another one is left to try
+TRY_TIMEOUT = 5             # an address never seen to answer, while another one is left to try
 KINDS = ('movie', 'show')  # library types we sync
 
 WARNING = ('Plex servers can be remote, relayed or shared, and each library is read separately. Syncing several '
@@ -212,7 +214,7 @@ class Server:
     def __init__(self, info):
         self.id, self.name, self.owned = info.get('id'), info.get('name') or 'Plex server', info.get('owned', False)
         self.token, self.connections = info.get('token'), info.get('connections') or []
-        self.uri, self.kept, self._uris, self._proven, self._dead = None, None, [], False, False
+        self.uri, self.kept, self._uris, self._relay, self._proven, self._dead = None, None, [], set(), False, False
         self._last = 0.0
 
     @staticmethod
@@ -223,13 +225,19 @@ class Server:
         """Choose the address to try first, without sending anything: the one that worked last time, else local, then
         remote, then relay. -> False when the server lists no address. An address that does not answer shows on the first
         real request, which moves on to the next one (see call)."""
-        uris = [c['uri'].rstrip('/') for c in sorted(self.connections, key=self._rank)]
+        uris, relay = [], set()
+        for c in sorted(self.connections, key=self._rank):
+            u = c['uri'].rstrip('/')
+            if u not in uris:
+                uris.append(u)
+                if c.get('relay'):
+                    relay.add(u)
         kept = _load('plex_connections.json').get(self.id)
         if kept in uris:
             uris.remove(kept)
             uris.insert(0, kept)
         self.kept = kept if kept in uris else None
-        self._uris, self._proven, self._dead = uris, False, False
+        self._uris, self._relay, self._proven, self._dead = uris, relay, False, False
         self.uri = uris[0] if uris else None
         return bool(uris)
 
@@ -242,12 +250,40 @@ class Server:
             saved[self.id] = self.uri
             _store('plex_connections.json', saved)
 
-    def _send(self, method, path, params, headers_, timeout):
-        res = net.request(method, self.uri + path, params=params, headers=headers_, timeout=timeout)
+    def _send_uri(self, uri, method, path, params, headers_, timeout):
+        res = net.request(method, uri + path, params=params, headers=headers_, timeout=timeout)
         if res.status == 429:                                   # asked too much: wait once, then try again
             net.sleep(min(30, res.retry_after or 5))
-            res = net.request(method, self.uri + path, params=params, headers=headers_, timeout=timeout)
+            res = net.request(method, uri + path, params=params, headers=headers_, timeout=timeout)
         return res
+
+    def _probe_parallel(self, uris, path, params, headers_, timeout, cancel=None):
+        """Probe multiple GET candidate URIs concurrently; return the first non-network-error (uri, res)."""
+        q = queue.Queue()
+
+        def worker(uri):
+            try:
+                res = self._send_uri(uri, 'GET', path, params, headers_, timeout)
+            except Exception:
+                res = net.Result(network_error=True)
+            q.put((uri, res))
+
+        for uri in uris:
+            threading.Thread(target=worker, args=(uri,), daemon=True).start()
+        seen = 0
+        while seen < len(uris):
+            if cancel and cancel():
+                raise net.Cancelled()
+            if net.sync_active():
+                net.check_cancel()
+            try:
+                uri, res = q.get(timeout=0.1)
+            except queue.Empty:
+                continue
+            seen += 1
+            if not res.network_error:
+                return uri, res
+        return None, net.Result(network_error=True)
 
     def _pace(self):
         wait = PACE - (time.time() - self._last)
@@ -255,7 +291,9 @@ class Server:
             net.sleep(wait)
         self._last = time.time()
 
-    def call(self, method, path, params=None, start=None, size=None):
+    def call(self, method, path, params=None, start=None, size=None, cancel=None, on_status=None):
+        if cancel and cancel():
+            raise net.Cancelled()
         if not self.uri:
             raise ServerDown('{}: not connected'.format(self.name))
         if self._dead:
@@ -264,15 +302,63 @@ class Server:
         if start is not None:
             h['X-Plex-Container-Start'], h['X-Plex-Container-Size'] = str(start), str(size)
         self._pace()
-        while True:
-            left = self._uris[self._uris.index(self.uri) + 1:]
-            guess = bool(left) and not self._proven and self.uri != self.kept     # never seen to answer: do not wait long
-            res = self._send(method, path, params, h, TRY_TIMEOUT if guess else TIMEOUT)
-            if res.network_error and left and not self._proven:                  # no answer: the next address
-                log.debug('plex {}: no answer, trying another address'.format(self.name))
-                self.uri = left[0]
-                continue
-            break
+        res = None
+        if self._proven:
+            res = self._send_uri(self.uri, method, path, params, h, TIMEOUT)
+        else:
+            remaining = list(self._uris)
+            if self.kept and self.uri == self.kept:
+                first_timeout = TRY_TIMEOUT if len(self._uris) > 1 else TIMEOUT
+                res = self._send_uri(self.kept, method, path, params, h, first_timeout)
+                if res.network_error and len(self._uris) > 1:
+                    log.debug('plex {}: no answer, trying another address'.format(self.name))
+                    remaining = [u for u in self._uris if u != self.kept]
+                    res = None
+            if res is None:
+                if method == 'GET' and len(remaining) > 1:
+                    direct = [u for u in remaining if u not in self._relay]
+                    relays = [u for u in remaining if u in self._relay]
+                    if direct:
+                        if len(direct) > 1:
+                            log.debug('plex {}: trying {} addresses in parallel'.format(self.name, len(direct)))
+                            if on_status:
+                                on_status('finding a working address')
+                            uri, res = self._probe_parallel(direct, path, params, h, TRY_TIMEOUT, cancel=cancel)
+                        else:
+                            if cancel and cancel():
+                                raise net.Cancelled()
+                            uri = direct[0]
+                            res = self._send_uri(uri, method, path, params, h, TRY_TIMEOUT if relays else TIMEOUT)
+                        if not res.network_error:
+                            self.uri = uri
+                    if (res is None or res.network_error) and relays:
+                        if cancel and cancel():
+                            raise net.Cancelled()
+                        log.debug('plex {}: no direct answer, trying relay'.format(self.name))
+                        if on_status:
+                            on_status('trying relay connection')
+                        if len(relays) > 1:
+                            uri, res = self._probe_parallel(relays, path, params, h, TIMEOUT, cancel=cancel)
+                        else:
+                            uri = relays[0]
+                            res = self._send_uri(uri, method, path, params, h, TIMEOUT)
+                        if not res.network_error:
+                            self.uri = uri
+                    if res is None:
+                        res = net.Result(network_error=True)
+                else:
+                    for idx, uri in enumerate(remaining):
+                        if cancel and cancel():
+                            raise net.Cancelled()
+                        self.uri = uri
+                        guess = idx < len(remaining) - 1 and uri != self.kept
+                        res = self._send_uri(uri, method, path, params, h, TRY_TIMEOUT if guess else TIMEOUT)
+                        if not res.network_error:
+                            break
+                        if idx < len(remaining) - 1:
+                            log.debug('plex {}: no answer, trying another address'.format(self.name))
+                    if res is None:
+                        res = net.Result(network_error=True)
         if res.network_error:
             self._dead = not self._proven                                        # every address tried: skip this server
         elif not self._proven:
@@ -321,9 +407,9 @@ class Server:
             if not rows or (total is not None and start >= total) or (total is None and len(rows) < size):
                 return
 
-    def sections(self):
+    def sections(self, cancel=None, on_status=None):
         """Movie and show libraries -> [{'key','title','type'}]. Raises ServerDown."""
-        res = self.call('GET', '/library/sections')
+        res = self.call('GET', '/library/sections', cancel=cancel, on_status=on_status)
         if not res.ok:
             raise ServerDown('{}: {}'.format(self.name, 'no answer' if res.network_error else 'HTTP {}'.format(res.status)))
         rows = (res.body.get('MediaContainer') or {}).get('Directory') or []
