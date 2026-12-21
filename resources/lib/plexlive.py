@@ -1,12 +1,13 @@
-"""Live post-watch updates across all chosen Plex servers and libraries.
+"""Live post-watch updates across chosen Plex servers.
 
 Plex servers do not share watch state or ratings with each other unless Plex's own sync covers them,
-so finished movies/episodes are marked watched and rated across every chosen matching library
-(movies in movie libraries, episodes/shows in TV show libraries)."""
+while copies across libraries on the same server share watch state and ratings. So finished movies/episodes
+are matched once per chosen server (trying server-wide /library/all first, filtered to chosen libraries,
+falling back to per-section queries when unavailable) and marked watched and rated there."""
 import threading
 import time
 
-from . import cfg, log, plexapi, plexmap, syncmap
+from . import cfg, log, net, plexapi, plexmap, syncmap
 
 CLOCK_SKEW_SECONDS = 600        # allow remote server clocks to lag playback start by up to 10 minutes
 FALLBACK_RECENT_SECONDS = 1800  # used only when start_ts is missing
@@ -17,11 +18,13 @@ CACHE_MAX = 20
 _cache_lock = threading.Lock()
 _cache = {}
 _inflight = {}
+_no_global = set()
 
 
 def clear_cache():
     with _cache_lock:
         _cache.clear()
+        _no_global.clear()
 
 
 def watched_mark():
@@ -46,47 +49,118 @@ def accepts(ref):
     return bool(base and (base.get('title') or (base.get('year') and base.get('ids'))))
 
 
+def _global_rows(server, params, allowed_keys):
+    """Query server-wide /library/all and keep items belonging to allowed_keys.
+    Returns None when the server refuses or lacks /library/all so the caller can fall back to sections."""
+    start, size, out = 0, plexapi.PAGE, []
+    while True:
+        net.check_cancel()
+        res = server.call('GET', '/library/all', params, start, size)
+        if not res.ok:
+            if res.network_error:
+                raise plexapi.ServerDown('{}: no answer'.format(server.name))
+            if start == 0:
+                if server.id:
+                    _no_global.add(server.id)
+                log.debug('plex {}: /library/all unavailable ({}), using chosen libraries'.format(
+                    server.name, 'HTTP {}'.format(res.status)))
+                return None
+            raise plexapi.ServerDown('{}: HTTP {}'.format(server.name, res.status))
+        mc = res.body.get('MediaContainer') or {}
+        rows = mc.get('Metadata') or mc.get('Directory') or []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            sec = row.get('librarySectionID')
+            if sec is None or str(sec) in allowed_keys:
+                out.append(row)
+        start += len(rows)
+        total = plexapi._int(res.headers.get('x-plex-container-total-size'))
+        if total is None:
+            total = plexapi._int(mc.get('totalSize'))
+        if not rows or (total is not None and start >= total) or (total is None and len(rows) < size):
+            return out
+
+
+def _match_rows(server, kind, rows, query_item, target_ep=None):
+    if not rows:
+        return None
+    if kind == 'movie':
+        lib = plexmap.Library(server.name)
+        lib.add_movies(rows)
+        record = lib.index().movie(query_item)
+        return (record, {}) if record is not None else None
+    remaining, seen = list(rows), set()
+    while remaining:
+        lib = plexmap.Library(server.name)
+        lib.add_shows(remaining)
+        record = lib.index().show(query_item)
+        if record is None:
+            return None
+        rk = record['tvshowid']
+        if rk in seen:
+            return None
+        seen.add(rk)
+        ep_lib = plexmap.Library(server.name)
+        ep_lib.add_episodes(server.pages('/library/metadata/{}/allLeaves'.format(rk), {'includeGuids': 1}))
+        episodes = {(e['season'], e['episode']): e for e in ep_lib.episodes}
+        if target_ep is None or target_ep in episodes:
+            return (record, episodes)
+        remaining = [r for r in remaining if str(r.get('ratingKey')) != rk]
+    return None
+
+
 def find_all(server, libraries, entry):
-    """Find every matching movie or show copy across all chosen libraries of the matching type on `server`.
-    -> [(record, episodes_dict)], where episodes_dict is {(season, episode): row} for shows/episodes."""
+    """Find the first matching movie or show copy across chosen libraries of the matching type on `server`.
+    Tries server-wide /library/all first when multiple libraries match (filtered to chosen section IDs), falling
+    back to per-section queries if /library/all is unavailable. -> [(record, episodes_dict)]."""
     base = _base(entry)
     if base is None:
         return []
     kind = 'movie' if entry.get('kind') == 'movie' else 'show'
     type_num = 1 if kind == 'movie' else 2
-    out, seen = [], set()
-    for chosen in libraries:
-        if chosen.get('type') != kind:
-            continue
-        path = '/library/sections/{}/all'.format(chosen['key'])
-        record = None
+    matching = [c for c in libraries if c.get('type') == kind]
+    if not matching:
+        return []
+    target_ep = (
+        (entry['season'], entry['episode'])
+        if entry.get('kind') == 'episode' and entry.get('season') is not None and entry.get('episode') is not None
+        else None
+    )
+    if len(matching) > 1 and server.id not in _no_global:
+        allowed = {str(c['key']) for c in matching}
+        global_ok = True
         if base.get('title'):
-            lib = plexmap.Library(server.name)
-            rows = server.pages(path, {'type': type_num, 'includeGuids': 1, 'title': base['title']})
-            (lib.add_movies if kind == 'movie' else lib.add_shows)(rows)
-            idx = lib.index()
-            record = idx.movie(base) if kind == 'movie' else idx.show(base)
-        if record is None and base.get('year') and base.get('ids'):
-            lib = plexmap.Library(server.name)
-            rows = server.pages(path, {'type': type_num, 'includeGuids': 1, 'year': base['year']})
-            (lib.add_movies if kind == 'movie' else lib.add_shows)(rows)
-            idx = lib.index()
-            id_only = {'ids': base['ids']}
-            record = idx.movie(id_only) if kind == 'movie' else idx.show(id_only)
-        if record is None:
-            continue
-        rk = record['movieid'] if kind == 'movie' else record['tvshowid']
-        if rk in seen:
-            continue
-        seen.add(rk)
-        if kind == 'movie':
-            out.append((record, {}))
-        else:
-            ep_lib = plexmap.Library(server.name)
-            ep_lib.add_episodes(server.pages('/library/metadata/{}/allLeaves'.format(rk), {'includeGuids': 1}))
-            episodes = {(e['season'], e['episode']): e for e in ep_lib.episodes}
-            out.append((record, episodes))
-    return out
+            rows = _global_rows(server, {'type': type_num, 'includeGuids': 1, 'title': base['title']}, allowed)
+            if rows is None:
+                global_ok = False
+            else:
+                hit = _match_rows(server, kind, rows, base, target_ep)
+                if hit is not None:
+                    return [hit]
+        if global_ok and base.get('year') and base.get('ids'):
+            rows = _global_rows(server, {'type': type_num, 'includeGuids': 1, 'year': base['year']}, allowed)
+            if rows is None:
+                global_ok = False
+            else:
+                hit = _match_rows(server, kind, rows, {'ids': base['ids']}, target_ep)
+                if hit is not None:
+                    return [hit]
+        if global_ok:
+            return []
+    for chosen in matching:
+        path = '/library/sections/{}/all'.format(chosen['key'])
+        if base.get('title'):
+            rows = list(server.pages(path, {'type': type_num, 'includeGuids': 1, 'title': base['title']}))
+            hit = _match_rows(server, kind, rows, base, target_ep)
+            if hit is not None:
+                return [hit]
+        if base.get('year') and base.get('ids'):
+            rows = list(server.pages(path, {'type': type_num, 'includeGuids': 1, 'year': base['year']}))
+            hit = _match_rows(server, kind, rows, {'ids': base['ids']}, target_ep)
+            if hit is not None:
+                return [hit]
+    return []
 
 
 def _watched_this_session(row, start_ts=None, stop_ts=None):
