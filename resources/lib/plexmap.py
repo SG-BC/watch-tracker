@@ -17,7 +17,7 @@ try:
 except ImportError:          # imported as a top-level module by the unit tests
     import kodimap, syncmap
 
-GUIDS = ('imdb', 'tmdb', 'tvdb')
+GUIDS = ('tmdb', 'imdb', 'tvdb')
 
 
 def guid_ids(meta):

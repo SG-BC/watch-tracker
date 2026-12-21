@@ -63,9 +63,32 @@ class MDBList(Provider):
                             'season': {'number': ref['season'], 'episode': {'number': ref['episode']}}}
         return body
 
+    def _remember_ids(self, ref, body):
+        """Fill any missing standard external ids from MDBList's scrobble response into ref['ids']."""
+        if not isinstance(body, dict):
+            return
+        kind = self._kind(ref)
+        keep = ('imdb', 'tmdb') if kind == 'movie' else ('imdb', 'tmdb', 'tvdb')
+        obj = body.get('movie') if kind == 'movie' else body.get('show')
+        raw = obj.get('ids') if isinstance(obj, dict) else None
+        if not isinstance(raw, dict):
+            return
+        norm = parsing.normalize_ids(raw, kind)
+        new_ids = dict(ref.get('ids') or {})
+        changed = False
+        for k in keep:
+            if norm.get(k) and not new_ids.get(k):
+                new_ids[k] = norm[k]
+                changed = True
+        if changed:
+            ref['ids'] = new_ids
+
     # ------------------------------------------------------------------ scrobbling
     def start(self, ref, progress, position=None, duration=None):
-        return self._request('POST', '/scrobble/start', json_data=self._payload(ref, progress))
+        res = self._request('POST', '/scrobble/start', json_data=self._payload(ref, progress))
+        if res.ok:
+            self._remember_ids(ref, res.body)
+        return res
 
     def stop(self, ref, progress, position=None, duration=None, when=None):
         """Retried once on network trouble / 5xx / short 429; start is never retried."""
@@ -75,6 +98,8 @@ class MDBList(Provider):
             if res.ok or not res.transient or attempt:
                 break
             time.sleep(min(res.retry_after or 3, MAX_WAIT))
+        if res.ok:
+            self._remember_ids(ref, res.body)
         return res
 
     def mark_watched(self, ref, when):

@@ -16,7 +16,7 @@ import xbmc
 import xbmcgui
 
 from . import cfg, ignore, journal, log, parsing, pending_ratings, plexlive, providers, rating, recent, redact
-from .providers.base import ref_key
+from .providers.base import ref_key, same_ref
 
 START_SETTLE_SECONDS = 1.0     # like script.trakt: let a resume seek happen before reading the position
 RATING_DELAY_SECONDS = 2.5     # a player restart (stream switch) must not trigger the rating prompt
@@ -449,11 +449,17 @@ class PlayerMonitor(xbmc.Player):
             item_ids = self._tag_ids(info)
             if info.get('_label_imdb'):
                 item_ids.setdefault('imdb', info['_label_imdb'])
-            ids, source = {}, ''
-            for source, cand in (('hint', hint_ids), ('item', item_ids), ('path', info.get('_path_ids', {}))):
-                ids = parsing.normalize_ids(cand, 'movie')
-                if ids:
-                    break
+            ids, sources = {}, []
+            for label, cand in (('hint', hint_ids), ('item', item_ids), ('path', info.get('_path_ids', {}))):
+                norm = parsing.normalize_ids(cand, 'movie')
+                added = False
+                for k, v in norm.items():
+                    if k not in ids:
+                        ids[k] = v
+                        added = True
+                if added:
+                    sources.append(label)
+            source = '+'.join(sources)
             title = info.get('title') if parsing.usable_title(info.get('title')) else parsed.get('title')
             title, title_year = parsing.regex_year(title)
             year = to_int(info.get('year')) or title_year or parsed.get('year')
@@ -492,14 +498,20 @@ class PlayerMonitor(xbmc.Player):
         year = title_year or parsed.get('show_year') or to_int(tvshow.get('year'))
         usable = parsing.usable_title(title)
 
-        ids, source = parsing.normalize_ids(tvshow.get('uniqueid', {}), 'show'), 'kodi library'
-        if not ids and tvshow.get('imdbnumber'):
-            ids = parsing.normalize_ids(parsing.guess_id(tvshow['imdbnumber'], 'show'), 'show')
-        if not ids:
-            for source, cand in (('hint', hint_ids), ('path', info.get('_path_ids', {}))):
-                ids = parsing.normalize_ids(cand, 'show')
-                if ids:
-                    break
+        ids, sources = {}, []
+        lib_ids = parsing.normalize_ids(tvshow.get('uniqueid', {}), 'show')
+        if not lib_ids and tvshow.get('imdbnumber'):
+            lib_ids = parsing.normalize_ids(parsing.guess_id(tvshow['imdbnumber'], 'show'), 'show')
+        for label, cand in (('kodi library', lib_ids), ('hint', hint_ids), ('path', info.get('_path_ids', {}))):
+            norm = parsing.normalize_ids(cand, 'show')
+            added = False
+            for k, v in norm.items():
+                if k not in ids:
+                    ids[k] = v
+                    added = True
+            if added:
+                sources.append(label)
+        source = '+'.join(sources)
         if not ids:
             item_ids = parsing.normalize_ids(self._tag_ids(info), 'show')
             found = {}
@@ -699,7 +711,7 @@ class PlayerMonitor(xbmc.Player):
             return
         with self._lock:
             current = self._session
-        if current is not None and current.ref is not None and ref_key(current.ref) == ref_key(session.ref):
+        if current is not None and current.ref is not None and same_ref(current.ref, session.ref):
             return                       # the same item started again (stream switch / replay)
         if not self._rating_lock.acquire(blocking=False):
             return

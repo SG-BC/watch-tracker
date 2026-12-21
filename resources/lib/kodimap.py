@@ -126,11 +126,18 @@ def kodi_to_simkl(movies, shows, episodes, since, stats):
 
 
 # ------------------------------------------------------------------------------ Simkl -> Kodi
+ID_PRIORITY = ('tmdb', 'imdb', 'tvdb')
+
+
 def _tokens(item):
-    tokens = set(syncmap.item_tokens(item))
+    ids = item.get('ids') or {}
+    out = [(k, ids[k]) for k in ID_PRIORITY if k in ids and ids[k] is not None]
+    out += [(k, ids[k]) for k in sorted(ids) if k not in ID_PRIORITY and ids[k] is not None]
+    if not ids and (item.get('title') or item.get('year')):
+        out.append((item.get('title'), item.get('year')))
     if item.get('title') and item.get('year'):
-        tokens.add(('t', parsing.normalize(item['title']), item['year']))
-    return tokens
+        out.append(('t', parsing.normalize(item['title']), item['year']))
+    return out
 
 
 class KodiIndex:

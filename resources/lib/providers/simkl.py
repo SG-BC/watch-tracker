@@ -116,14 +116,37 @@ class Simkl(Provider):
         return res
 
     def _remember_id(self, ref, body):
-        """Keep the Simkl id the scrobble answer carries (show / anime / movie ids.simkl) in ref['native'], so the
-        recent items (and the episode list of the manual editor) have it without a lookup."""
+        """Keep the Simkl id (show / anime / movie ids.simkl) in ref['native'] and fill any missing standard
+        external ids in ref['ids'] so later services (TMDB, Plex, IMDb) can reuse them without extra lookups."""
+        if not isinstance(body, dict):
+            return
+        kind = 'movie' if ref.get('kind') == 'movie' else 'show'
+        keep = ('imdb', 'tmdb') if kind == 'movie' else ('imdb', 'tmdb', 'tvdb')
         for key in ('show', 'anime', 'movie'):
-            obj = body.get(key) if isinstance(body, dict) else None
-            sid = (obj.get('ids') or {}).get('simkl') if isinstance(obj, dict) else None
+            obj = body.get(key)
+            if not isinstance(obj, dict):
+                continue
+            raw = obj.get('ids')
+            if not isinstance(raw, dict):
+                continue
+            sid = raw.get('simkl')
             if str(sid or '').isdigit():
                 ref.setdefault('native', {})[self.name] = int(sid)
-                return
+            norm = parsing.normalize_ids(raw, kind)
+            new_ids = dict(ref.get('ids') or {})
+            changed = False
+            for k in keep:
+                if norm.get(k) and not new_ids.get(k):
+                    new_ids[k] = norm[k]
+                    changed = True
+            for k in ('anilist', 'mal'):
+                v = raw.get(k)
+                if v not in (None, '', 0, '0') and str(v).isdigit() and not new_ids.get(k):
+                    new_ids[k] = int(v)
+                    changed = True
+            if changed:
+                ref['ids'] = new_ids
+            return
 
     def start(self, ref, progress, position=None, duration=None):
         return self._scrobble('start', ref, progress)

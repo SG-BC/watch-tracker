@@ -134,3 +134,12 @@ class Provider:
 def ref_key(ref):
     return (ref['kind'], tuple(sorted((ref.get('ids') or {}).items())), ref.get('season'), ref.get('episode'),
             ref.get('title') if not ref.get('ids') else None)
+
+
+def same_ref(a, b):
+    if a['kind'] != b['kind'] or a.get('season') != b.get('season') or a.get('episode') != b.get('episode'):
+        return False
+    ia, ib = a.get('ids') or {}, b.get('ids') or {}
+    if ia and ib:
+        return bool(set(ia.items()) & set(ib.items()))
+    return ref_key(a) == ref_key(b)
