@@ -100,23 +100,30 @@ def _apply_plex(entry, action, scope='one', rating=None, when=None):
         return done, failed
     targets, skipped = plexapi.connect_chosen()
     failed += ['Plex ({})'.format(name) for name, _ in skipped]
-    for server, libraries in targets:
+    def _one(pair):
+        server, libraries = pair
         label = 'Plex ({})'.format(server.name)
         try:
             matches = plexlive.find_all(server, libraries, entry)
             if not matches:
                 log.debug('plex {}: {} is not in the chosen libraries'.format(server.name, manualmap.label(entry)))
-                continue
+                return None
             calls = []
             for record, episodes in matches:
                 calls.extend(_plex_calls(entry, action, record, episodes, scope, rating, when))
             results = [getattr(server, name)(*args) for name, args in calls]
         except plexapi.ServerDown as e:
             log.debug('plex edit: {}'.format(e))
-            failed.append(label)
+            return ('failed', label)
+        if not results:
+            return None
+        return ('done' if all(r.ok for r in results) else 'failed', label)
+
+    for outcome in plexlive.run_servers(targets, _one):
+        if outcome is None:
             continue
-        if results:
-            (done if all(r.ok for r in results) else failed).append(label)
+        status, label = outcome
+        (done if status == 'done' else failed).append(label)
     return done, failed
 
 

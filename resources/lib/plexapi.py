@@ -38,6 +38,9 @@ WARNING = ('Plex servers can have many libraries, and each chosen library is che
 NONE_CHOSEN = 'Choose Plex servers and libraries in the settings first (Accounts > Plex).'
 
 
+_conn_lock = threading.Lock()
+
+
 class ServerDown(Exception):
     pass
 
@@ -245,10 +248,11 @@ class Server:
         return '{} - {}'.format(self.name, 'owned' if self.owned else 'shared')
 
     def _remember(self):
-        saved = _load('plex_connections.json')
-        if self.id and saved.get(self.id) != self.uri:
-            saved[self.id] = self.uri
-            _store('plex_connections.json', saved)
+        with _conn_lock:
+            saved = _load('plex_connections.json')
+            if self.id and saved.get(self.id) != self.uri:
+                saved[self.id] = self.uri
+                _store('plex_connections.json', saved)
 
     def _send_uri(self, uri, method, path, params, headers_, timeout):
         res = net.request(method, uri + path, params=params, headers=headers_, timeout=timeout)

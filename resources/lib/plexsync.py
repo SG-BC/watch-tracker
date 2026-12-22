@@ -6,13 +6,88 @@ watch date) and ratings where it has none (with their own date, `ratedAt`).
 Plex -> services: every chosen library is read (items + the play history with real dates); the same item on several
 servers counts once (see plexmap); then sent like any other pair.
 A server that does not answer is skipped with a note, and the run is not marked as done, so the next run tries again."""
+import concurrent.futures
 import json
 import os
+import queue
+import threading
 from collections import Counter
 
 from . import cfg, kodimap, kodisync, log, net, plexapi, plexmap, providers, sync
 
 LABELS = {'kodi': 'Kodi', 'mdblist': 'MDBList', 'simkl': 'Simkl', 'wetrakr': 'WeTrakr', 'anilist': 'AniList', 'tmdb': 'TMDB'}
+MAX_WORKERS = 6
+
+
+class _ScaleUi:
+    def __init__(self, ui, base, span):
+        self._ui, self._base, self._span = ui, base, span
+
+    def update(self, pct, text):
+        if self._ui is not None:
+            scaled = self._base + int(self._span * max(0, min(100, int(pct))) / 100.0)
+            self._ui.update(max(0, min(100, scaled)), text)
+
+    def cancelled(self):
+        return bool(self._ui is not None and self._ui.cancelled())
+
+
+class _WorkerUi:
+    def __init__(self, idx, events, cancel_ev):
+        self._idx, self._events, self._cancel_ev = idx, events, cancel_ev
+
+    def update(self, pct, text):
+        self._events.put((self._idx, max(0, min(100, int(pct))), text))
+
+    def cancelled(self):
+        return self._cancel_ev.is_set()
+
+
+def _run_servers(targets, worker_fn, ui, base, span):
+    """Run worker_fn(server, libraries, worker_ui) across up to MAX_WORKERS threads, forwarding progress
+    on the calling thread and returning results in input order."""
+    if not targets:
+        return []
+    if len(targets) == 1:
+        server, libraries = targets[0]
+        wui = _ScaleUi(ui, base, span)
+        with net.sync_scope(wui):
+            return [worker_fn(server, libraries, wui)]
+    progress = [0] * len(targets)
+    events = queue.Queue()
+    cancel_ev = threading.Event()
+
+    def run_one(idx, server, libraries):
+        wui = _WorkerUi(idx, events, cancel_ev)
+        try:
+            with net.sync_scope(wui):
+                return worker_fn(server, libraries, wui)
+        finally:
+            events.put((idx, 100, None))
+
+    def drain(wait=False):
+        while True:
+            try:
+                idx, spct, text = events.get(timeout=0.05) if wait else events.get_nowait()
+            except queue.Empty:
+                return
+            wait = False
+            if spct > progress[idx]:
+                progress[idx] = spct
+            if ui is not None and text:
+                overall = base + int(span * sum(progress) / float(100 * len(targets)))
+                ui.update(max(0, min(100, overall)), text)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(MAX_WORKERS, len(targets))) as pool:
+        futures = [pool.submit(run_one, idx, server, libraries) for idx, (server, libraries) in enumerate(targets)]
+        while any(not f.done() for f in futures):
+            if ui is not None and ui.cancelled():
+                cancel_ev.set()
+            drain(wait=True)
+        drain(wait=False)
+        if cancel_ev.is_set():
+            raise net.Cancelled()
+        return [f.result() for f in futures]
 
 
 def _file():
@@ -147,25 +222,28 @@ def to_plex(ui, dry, src):
             return {'unchanged': True, 'src': src}
         ctx.update(50, 'Connecting to Plex...')
         targets, skipped = plexapi.connect_chosen()
-        done = []
-        per = int(45 / max(1, len(targets)))
-        for n, (server, libraries) in enumerate(targets):
+        def _sync_one(server, libraries, wui):
             net.check_cancel()
-            base = 55 + per * n
-            read_span = per if dry else max(1, per // 2)
-            apply_span = max(1, per - read_span)
-            ctx.update(base, 'Reading Plex: {}...'.format(server.name))
+            read_span = 100 if dry else 50
+            apply_span = 50
+            wui.update(0, 'Reading Plex: {}...'.format(server.name))
             stats = Counter()
             try:
-                lib = read_library(server, libraries, base=base, span=read_span)
+                lib = read_library(server, libraries, base=0, span=read_span)
                 updates = kodimap.simkl_to_kodi(rows, lib.index(), stats, dated=True)
                 if not dry:
-                    _apply(server, plexmap.actions(updates), stats, ui=ui, base=base + read_span, span=apply_span)
+                    _apply(server, plexmap.actions(updates), stats, ui=wui, base=read_span, span=apply_span)
             except plexapi.ServerDown as e:
-                skipped.append((server.name, str(e).split(': ', 1)[-1]))
-                continue
+                return ('skipped', server.name, str(e).split(': ', 1)[-1])
             stats['empty'] = int(lib.empty())
-            done.append((server.name, stats))
+            return ('done', server.name, stats)
+
+        done = []
+        for outcome in _run_servers(targets, _sync_one, ui, 55, 45):
+            if outcome[0] == 'done':
+                done.append((outcome[1], outcome[2]))
+            else:
+                skipped.append((outcome[1], outcome[2]))
         if not dry and not skipped:
             commit()
     return {'servers': done, 'skipped': skipped, 'src': src}
@@ -207,16 +285,20 @@ def from_plex(ui, dry, dst):
     since = (state.get(key) or {}).get('since')
     with net.sync_scope(ui) as ctx:
         targets, skipped = plexapi.connect_chosen(ui)
-        libraries = []
-        per = int(45 / max(1, len(targets)))
-        for n, (server, chosen) in enumerate(targets):
+        def _read_one(server, chosen, wui):
             net.check_cancel()
-            base = 10 + per * n
-            ctx.update(base, 'Reading Plex: {}...'.format(server.name))
+            wui.update(0, 'Reading Plex: {}...'.format(server.name))
             try:
-                libraries.append(read_library(server, chosen, history_since=since, history=True, base=base, span=per))
+                return ('ok', read_library(server, chosen, history_since=since, history=True, base=0, span=100))
             except plexapi.ServerDown as e:
-                skipped.append((server.name, str(e).split(': ', 1)[-1]))
+                return ('skipped', server.name, str(e).split(': ', 1)[-1])
+
+        libraries = []
+        for outcome in _run_servers(targets, _read_one, ui, 10, 45):
+            if outcome[0] == 'ok':
+                libraries.append(outcome[1])
+            else:
+                skipped.append((outcome[1], outcome[2]))
         stats, totals, unmatched = Counter(), Counter(), []
         history, ratings = plexmap.plex_to_neutral(libraries, since, stats, anime_only=(dst == 'anilist'))
         if dst == 'kodi':

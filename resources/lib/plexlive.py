@@ -4,6 +4,7 @@ Plex servers do not share watch state or ratings with each other unless Plex's o
 while copies across libraries on the same server share watch state and ratings. So finished movies/episodes
 are matched once per chosen server (trying server-wide /library/all first, filtered to chosen libraries,
 falling back to per-section queries when unavailable) and marked watched and rated there."""
+import concurrent.futures
 import threading
 import time
 
@@ -14,6 +15,7 @@ FALLBACK_RECENT_SECONDS = 1800  # used only when start_ts is missing
 SETTLE_SECONDS = 2.5            # brief pause after Plex/PM4K playback so the source server records its play
 CACHE_TTL = 300
 CACHE_MAX = 20
+MAX_WORKERS = 6
 
 _cache_lock = threading.Lock()
 _cache = {}
@@ -201,6 +203,14 @@ def _extract_items(ref, matches):
     return items
 
 
+def run_servers(items, fn):
+    """Run fn(item) across up to MAX_WORKERS threads, returning results in the input order."""
+    if len(items) <= 1:
+        return [fn(item) for item in items]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(MAX_WORKERS, len(items))) as pool:
+        return list(pool.map(fn, items))
+
+
 def _resolve_targets(ref):
     ckey = _cache_key(ref)
     while True:
@@ -220,17 +230,23 @@ def _resolve_targets(ref):
     try:
         targets, skipped = plexapi.connect_chosen()
         entries, failed = [], ['Plex ({})'.format(name) for name, _ in skipped]
-        for server, libraries in targets:
+
+        def _lookup_one(pair):
+            server, libraries = pair
             label = 'Plex ({})'.format(server.name)
             try:
                 matches = find_all(server, libraries, ref)
             except plexapi.ServerDown as e:
                 log.debug('plex lookup: {}'.format(e))
-                failed.append(label)
-                continue
+                return ('failed', label)
             items = _extract_items(ref, matches)
-            if items:
-                entries.append((server, label, items))
+            return ('ok', (server, label, items)) if items else ('empty', None)
+
+        for status, payload in run_servers(targets, _lookup_one):
+            if status == 'ok':
+                entries.append(payload)
+            elif status == 'failed':
+                failed.append(payload)
         if not failed:
             with _cache_lock:
                 _cache[ckey] = (time.time(), entries)
@@ -255,7 +271,7 @@ def mark_watched(ref, start_ts=None, stop_ts=None):
     if not ready() or not accepts(ref):
         return [], []
     entries, failed, ckey = _resolve_targets(ref)
-    done = []
+    work = []
     for server, label, items in entries:
         keys = []
         for key, row in items:
@@ -263,16 +279,22 @@ def mark_watched(ref, start_ts=None, stop_ts=None):
                 log.debug('plex {}: {} already marked watched in this session -> skipped'.format(server.name, key))
                 continue
             keys.append(key)
-        if not keys:
-            continue
+        if keys:
+            work.append((server, label, keys))
+
+    def _watch_one(item):
+        server, label, keys = item
         try:
             results = [server.scrobble(k) for k in keys]
         except plexapi.ServerDown as e:
             log.debug('plex watch: {}'.format(e))
             _evict(ckey)
-            failed.append(label)
-            continue
-        (done if all(r.ok for r in results) else failed).append(label)
+            return ('failed', label)
+        return ('done' if all(r.ok for r in results) else 'failed', label)
+
+    done = []
+    for status, label in run_servers(work, _watch_one):
+        (done if status == 'done' else failed).append(label)
     return done, failed
 
 
@@ -281,17 +303,19 @@ def rate(ref, value, when=None):
     if not ready() or not accepts(ref):
         return [], []
     entries, failed, ckey = _resolve_targets(ref)
-    done = []
-    for server, label, items in entries:
-        keys = [key for key, _ in items]
-        if not keys:
-            continue
+    work = [(server, label, [key for key, _ in items]) for server, label, items in entries if items]
+
+    def _rate_one(item):
+        server, label, keys = item
         try:
             results = [server.rate(k, value, when) for k in keys]
         except plexapi.ServerDown as e:
             log.debug('plex rate: {}'.format(e))
             _evict(ckey)
-            failed.append(label)
-            continue
-        (done if all(r.ok for r in results) else failed).append(label)
+            return ('failed', label)
+        return ('done' if all(r.ok for r in results) else 'failed', label)
+
+    done = []
+    for status, label in run_servers(work, _rate_one):
+        (done if status == 'done' else failed).append(label)
     return done, failed
