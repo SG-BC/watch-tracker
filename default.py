@@ -39,6 +39,16 @@ def open_updates():
             _open_url(RELEASES_URL)
 
 
+def plex_note():
+    text = ''
+    try:
+        import xbmcaddon
+        text = xbmcaddon.Addon(cfg.ADDON_ID).getLocalizedString(30258)
+    except Exception:
+        pass
+    xbmcgui.Dialog().ok('Plex', text or 'Nothing is synced or edited on Plex until you choose your servers and libraries.')
+
+
 def view_log():
     text = log.read_buffer()
     if not text:
@@ -139,6 +149,8 @@ def main():
     elif action == 'plex_choose':
         from resources.lib import plex_ui
         plex_ui.choose()
+    elif action == 'plex_note':
+        plex_note()
     elif action == 'edit_recent':
         from resources.lib import manual
         manual.edit_recent()

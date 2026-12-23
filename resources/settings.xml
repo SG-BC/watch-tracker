@@ -132,12 +132,11 @@
                     <constraints><allowempty>true</allowempty></constraints>
                     <control type="button" format="action"><close>true</close></control>
                 </setting>
-                <setting id="plex_note" type="string" label="30258">
+                <setting id="plex_note" type="action" label="30258" help="30258">
                     <level>0</level>
-                    <default></default>
+                    <data>RunScript(service.watch.tracker,plex_note)</data>
                     <constraints><allowempty>true</allowempty></constraints>
-                    <dependencies><dependency type="enable"><condition on="property" name="InfoBool">System.AlwaysFalse</condition></dependency></dependencies>
-                    <control type="edit" format="string"><heading>30258</heading></control>
+                    <control type="button" format="action"/>
                 </setting>
             </group>
             <group id="16" label="30261">
