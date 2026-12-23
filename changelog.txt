@@ -1,3 +1,16 @@
+v2.0.2
+Improved
+- Much faster Plex server setup with live progress while connecting to each server and the option to cancel.
+- Much faster syncing, post-watch updates, and recent item edits across multiple Plex servers by updating servers at the same time and avoiding repeated lookups.
+- Much faster syncing to and from Plex by checking only what changed or is needed, skipping unwatched items when reading from Plex, and marking newly completed shows in a single step.
+- Clear note right in Plex settings reminding that nothing is synced or edited until servers and libraries are chosen, without an extra popup.
+- Better matching on Plex and TMDB by preferring TMDB matches and reusing title details across connected services.
+
+Fixed
+- Plex setup appearing stuck when a server had unreachable addresses ahead of its working address.
+- Shows split across more than one Plex library on the same server missing episodes during sync to Plex.
+- Non-anime titles still being checked on AniList when genre details were missing during playback.
+
 v2.0.1
 New
 - Finished movies and episodes are now automatically marked watched and rated across all your chosen Plex servers and libraries.
