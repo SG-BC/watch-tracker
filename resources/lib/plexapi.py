@@ -32,9 +32,6 @@ TIMEOUT = 20
 TRY_TIMEOUT = 5             # an address never seen to answer, while another one is left to try
 KINDS = ('movie', 'show')  # library types we sync
 
-WARNING = ('Plex servers can have many libraries, and each chosen library is checked separately. '
-           'Selecting too many can take a long time or slow down a server. '
-           'Choose only the main libraries you use most.')
 NONE_CHOSEN = 'Choose Plex servers and libraries in the settings first (Accounts > Plex).'
 
 
@@ -174,7 +171,7 @@ def servers():
 
 # ------------------------------------------------------------------------------ the user's choice
 def chosen():
-    """-> {'servers': [{'id','name','libraries': [{'key','title','type'}]}], 'warned': bool}"""
+    """-> {'servers': [{'id','name','libraries': [{'key','title','type'}]}]}"""
     data = _load('plex_libraries.json')
     data['servers'] = [s for s in (data.get('servers') or []) if isinstance(s, dict) and s.get('libraries')]
     return data
@@ -183,16 +180,6 @@ def chosen():
 def save_choice(server_list):
     data = chosen()
     data['servers'] = server_list
-    _store('plex_libraries.json', data)
-
-
-def warned():
-    return bool(chosen().get('warned'))
-
-
-def set_warned():
-    data = _load('plex_libraries.json')
-    data['warned'] = True
     _store('plex_libraries.json', data)
 
 

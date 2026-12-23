@@ -132,6 +132,13 @@
                     <constraints><allowempty>true</allowempty></constraints>
                     <control type="button" format="action"><close>true</close></control>
                 </setting>
+                <setting id="plex_note" type="string" label="30258">
+                    <level>0</level>
+                    <default></default>
+                    <constraints><allowempty>true</allowempty></constraints>
+                    <dependencies><dependency type="enable"><condition on="property" name="InfoBool">System.AlwaysFalse</condition></dependency></dependencies>
+                    <control type="edit" format="string"><heading>30258</heading></control>
+                </setting>
             </group>
             <group id="16" label="30261">
                 <setting id="tmdb_status" type="string" label="30100">

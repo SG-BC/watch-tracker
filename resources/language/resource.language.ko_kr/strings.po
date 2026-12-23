@@ -278,8 +278,8 @@ msgid "Choose servers and libraries..."
 msgstr "서버 및 라이브러리 선택..."
 
 msgctxt "#30258"
-msgid "Nothing is synced or edited on Plex until you choose. A server can have many libraries and each one is checked separately, so choose only the main libraries you use most."
-msgstr "선택하기 전에는 Plex와 동기화하거나 수정하지 않습니다. 한 서버에 라이브러리가 많을 수 있고 선택한 라이브러리마다 따로 확인하므로, 자주 사용하는 주요 라이브러리만 선택하세요."
+msgid "Nothing is synced or edited on Plex until you choose your servers and libraries."
+msgstr "서버와 라이브러리를 선택하기 전에는 Plex와 동기화하거나 수정하지 않습니다."
 
 msgctxt "#30259"
 msgid "Also update Plex (the chosen libraries)"

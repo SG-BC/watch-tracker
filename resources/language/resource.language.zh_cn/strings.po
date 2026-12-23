@@ -278,8 +278,8 @@ msgid "Choose servers and libraries..."
 msgstr "选择服务器和媒体库..."
 
 msgctxt "#30258"
-msgid "Nothing is synced or edited on Plex until you choose. A server can have many libraries and each one is checked separately, so choose only the main libraries you use most."
-msgstr "在您选择之前，不会对 Plex 进行同步或修改。一台服务器可能包含多个媒体库，且每个媒体库都会单独检查，因此请只选择您最常用的主要媒体库。"
+msgid "Nothing is synced or edited on Plex until you choose your servers and libraries."
+msgstr "在您选择服务器和媒体库之前，不会对 Plex 进行同步或修改。"
 
 msgctxt "#30259"
 msgid "Also update Plex (the chosen libraries)"

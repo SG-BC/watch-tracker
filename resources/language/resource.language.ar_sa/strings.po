@@ -278,8 +278,8 @@ msgid "Choose servers and libraries..."
 msgstr "اختيار الخوادم والمكتبات..."
 
 msgctxt "#30258"
-msgid "Nothing is synced or edited on Plex until you choose. A server can have many libraries and each one is checked separately, so choose only the main libraries you use most."
-msgstr "لن تتم مزامنة أو تعديل أي شيء على Plex حتى تختار. قد يحتوي الخادم الواحد على مكتبات كثيرة ويتم فحص كل مكتبة على حدة، لذا اختر فقط المكتبات الرئيسية التي تستخدمها غالبًا."
+msgid "Nothing is synced or edited on Plex until you choose your servers and libraries."
+msgstr "لن تتم مزامنة أو تعديل أي شيء على Plex حتى تختار الخوادم والمكتبات."
 
 msgctxt "#30259"
 msgid "Also update Plex (the chosen libraries)"
