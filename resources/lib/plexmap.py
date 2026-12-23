@@ -59,24 +59,30 @@ def _tags(meta, key):
 
 
 # ------------------------------------------------------------------------------ Plex rows -> Kodi-shaped rows
+def _section(meta):
+    sec = (meta or {}).get('librarySectionID')
+    return str(sec) if sec is not None else None
+
+
 def movie_row(m):
     return {'movieid': str(m.get('ratingKey')), 'title': m.get('title'), 'year': m.get('year'),
             'uniqueid': guid_ids(m), 'playcount': int(_num(m.get('viewCount'))), 'userrating': _num(m.get('userRating')),
             'lastviewed': _epoch(m.get('lastViewedAt')), 'lastrated': _epoch(m.get('lastRatedAt')),
-            'genre': _tags(m, 'Genre'), 'country': _tags(m, 'Country')}
+            'genre': _tags(m, 'Genre'), 'country': _tags(m, 'Country'), 'section': _section(m)}
 
 
 def show_row(s):
     return {'tvshowid': str(s.get('ratingKey')), 'title': s.get('title'), 'year': s.get('year'),
             'uniqueid': guid_ids(s), 'userrating': _num(s.get('userRating')), 'lastrated': _epoch(s.get('lastRatedAt')),
-            'genre': _tags(s, 'Genre'), 'country': _tags(s, 'Country')}
+            'genre': _tags(s, 'Genre'), 'country': _tags(s, 'Country'), 'section': _section(s),
+            'leaf_count': _int(s.get('leafCount')), 'viewed_leaf_count': _int(s.get('viewedLeafCount'))}
 
 
 def episode_row(e):
     return {'episodeid': str(e.get('ratingKey')), 'tvshowid': str(e.get('grandparentRatingKey')),
             'season': _int(e.get('parentIndex')), 'episode': _int(e.get('index')),
             'playcount': int(_num(e.get('viewCount'))), 'userrating': _num(e.get('userRating')),
-            'lastviewed': _epoch(e.get('lastViewedAt'))}
+            'lastviewed': _epoch(e.get('lastViewedAt')), 'section': _section(e)}
 
 
 def _int(value):
@@ -86,22 +92,98 @@ def _int(value):
         return None
 
 
+class PlexIndex(kodimap.KodiIndex):
+    """Index of Plex items on ONE server: merges duplicate movie/show/episode copies across libraries
+    while preserving every show copy so split-season TV libraries are never missed."""
+
+    def __init__(self, movies, shows, episodes):
+        self._movies, self._shows, self._episodes = {}, {}, {}
+        self._show_copies = {}
+        for row in movies:
+            item = kodimap._item(row, 'movie')
+            tokens = kodimap._tokens(item) if item else ()
+            primary = next((self._movies[t] for t in tokens if t in self._movies), None)
+            if primary is None:
+                primary = dict(row)
+            else:
+                primary['playcount'] = max(primary.get('playcount') or 0, row.get('playcount') or 0)
+                primary['userrating'] = max(primary.get('userrating') or 0, row.get('userrating') or 0)
+            for t in tokens:
+                self._movies.setdefault(t, primary)
+        seen_shows = set()
+        for row in shows:
+            rk = row.get('tvshowid')
+            if rk in seen_shows:
+                continue
+            seen_shows.add(rk)
+            item = kodimap._item(row, 'show')
+            tokens = kodimap._tokens(item) if item else ()
+            primary = next((self._shows[t] for t in tokens if t in self._shows), None)
+            if primary is None:
+                primary = dict(row)
+                self._show_copies[primary['tvshowid']] = [row]
+            else:
+                primary['userrating'] = max(primary.get('userrating') or 0, row.get('userrating') or 0)
+                self._show_copies[primary['tvshowid']].append(row)
+            for t in tokens:
+                self._shows.setdefault(t, primary)
+        for row in episodes:
+            self._episodes.setdefault(row.get('tvshowid'), {})[(row.get('season'), row.get('episode'))] = row
+
+    def show_copies(self, tvshowid):
+        return self._show_copies.get(tvshowid, [])
+
+    def episodes(self, tvshowid):
+        copies = self._show_copies.get(tvshowid)
+        if not copies or len(copies) == 1:
+            return self._episodes.get(tvshowid, {})
+        merged = {}
+        for copy in copies:
+            for pair, row in self._episodes.get(copy['tvshowid'], {}).items():
+                cur = merged.get(pair)
+                if cur is None:
+                    merged[pair] = dict(row)
+                else:
+                    cur['playcount'] = max(cur.get('playcount') or 0, row.get('playcount') or 0)
+                    cur['userrating'] = max(cur.get('userrating') or 0, row.get('userrating') or 0)
+        return merged
+
+
 class Library:
     """What was read from the chosen libraries of ONE server."""
 
     def __init__(self, name=''):
         self.name = name
         self.movies, self.shows, self.episodes = [], [], []
+        self._movie_keys, self._show_keys, self._ep_keys = set(), set(), set()
         self.plays = {}                         # ratingKey -> newest viewedAt (epoch) from the history
 
     def add_movies(self, rows):
-        self.movies += [movie_row(m) for m in rows if isinstance(m, dict) and m.get('ratingKey')]
+        for m in rows:
+            if not isinstance(m, dict) or not m.get('ratingKey'):
+                continue
+            rk = str(m['ratingKey'])
+            if rk not in self._movie_keys:
+                self._movie_keys.add(rk)
+                self.movies.append(movie_row(m))
 
     def add_shows(self, rows):
-        self.shows += [show_row(s) for s in rows if isinstance(s, dict) and s.get('ratingKey')]
+        for s in rows:
+            if not isinstance(s, dict) or not s.get('ratingKey'):
+                continue
+            rk = str(s['ratingKey'])
+            if rk not in self._show_keys:
+                self._show_keys.add(rk)
+                self.shows.append(show_row(s))
 
     def add_episodes(self, rows):
-        self.episodes += [episode_row(e) for e in rows if isinstance(e, dict) and e.get('ratingKey')]
+        for e in rows:
+            if not isinstance(e, dict) or not e.get('ratingKey'):
+                continue
+            rk = str(e['ratingKey'])
+            if rk not in self._ep_keys:
+                self._ep_keys.add(rk)
+                self.episodes.append(episode_row(e))
 
     def add_history(self, rows):
         for h in rows:
@@ -113,7 +195,7 @@ class Library:
                 self.plays[key] = when
 
     def index(self):
-        return kodimap.KodiIndex(self.movies, self.shows, self.episodes)
+        return PlexIndex(self.movies, self.shows, self.episodes)
 
     def empty(self):
         return not (self.movies or self.episodes)
@@ -123,15 +205,107 @@ class Library:
 def actions(updates):
     """kodimap.simkl_to_kodi updates (run with dated=True) -> [('scrobble', key, None) | ('rate', key, (value, epoch))].
     Plex keeps no watch date, so `lastplayed` is dropped."""
-    out = []
+    out, seen = [], set()
     for _method, p in updates:
         key = p.get('movieid') or p.get('episodeid') or p.get('tvshowid')
         if key is None:
             continue
-        if p.get('playcount'):
+        if p.get('playcount') and ('scrobble', key) not in seen:
+            seen.add(('scrobble', key))
             out.append(('scrobble', key, None))
-        if p.get('userrating'):
+        if p.get('userrating') and ('rate', key) not in seen:
+            seen.add(('rate', key))
             out.append(('rate', key, (p['userrating'], to_epoch(p.get('rated_at')))))
+    return out
+
+
+def plan_to_plex(rows, index, stats):
+    """rows: [(kind, status, simkl row)]. -> deduplicated [('scrobble', key, None) | ('rate', key, (value, epoch))].
+    Uses 1-call whole-show scrobble for unwatched single-copy completed shows; skips already-complete shows."""
+    out = []
+    scrobbled, rated, whole_shows, partial_scrobbled = set(), set(), set(), set()
+    for kind, status, row in rows:
+        if not isinstance(row, dict):
+            continue
+        if kind == 'movie':
+            item = syncmap.media(row.get('movie'), 'movie')
+            record = index.movie(item) if item else None
+            if record is None:
+                stats['not_in_kodi'] += 1
+                continue
+            key = record['movieid']
+            if status == 'completed' and (record.get('playcount') or 0) == 0 and key not in scrobbled:
+                scrobbled.add(key)
+                out.append(('scrobble', key, None))
+                stats['movies'] += 1
+            rating = kodimap._rating(row.get('user_rating'))
+            if rating and not record.get('userrating') and key not in rated:
+                rated.add(key)
+                out.append(('rate', key, (rating, to_epoch(row.get('user_rated_at')))))
+                stats['ratings'] += 1
+            continue
+
+        item = syncmap.media(row.get('show') or row.get('anime'), 'show')
+        record = index.show(item) if item else None
+        if record is None:
+            stats['not_in_kodi'] += 1
+            continue
+        show_rk = record['tvshowid']
+        copies = index.show_copies(show_rk) if hasattr(index, 'show_copies') else [record]
+        library = index.episodes(show_rk)
+        if status == 'rated_episodes':
+            for season in row.get('seasons') or []:
+                for ep in season.get('episodes') or []:
+                    e = library.get((season.get('number'), ep.get('number')))
+                    rating = kodimap._rating(ep.get('rating'))
+                    if e is not None and rating and not e.get('userrating') and e['episodeid'] not in rated:
+                        rated.add(e['episodeid'])
+                        out.append(('rate', e['episodeid'], (rating, to_epoch(ep.get('rated_at')))))
+                        stats['episode_ratings'] += 1
+            continue
+        if status == 'completed':
+            if show_rk not in whole_shows:
+                all_watched = bool(copies) and all(
+                    c.get('leaf_count') is not None and c.get('viewed_leaf_count') is not None
+                    and c['viewed_leaf_count'] >= c['leaf_count']
+                    for c in copies
+                )
+                if all_watched:
+                    pass
+                elif (len(copies) == 1 and show_rk not in partial_scrobbled
+                      and (copies[0].get('leaf_count') or 0) > 0 and copies[0].get('viewed_leaf_count') == 0):
+                    whole_shows.add(show_rk)
+                    scrobbled.add(show_rk)
+                    out.append(('scrobble', show_rk, None))
+                    stats['episodes'] += copies[0]['leaf_count']
+                else:
+                    for e in library.values():
+                        if (e.get('playcount') or 0) == 0 and e['episodeid'] not in scrobbled:
+                            scrobbled.add(e['episodeid'])
+                            out.append(('scrobble', e['episodeid'], None))
+                            stats['episodes'] += 1
+        elif status != 'rated' and show_rk not in whole_shows:
+            listed = row.get('listed_means_watched')
+            targets = []
+            for season in row.get('seasons') or []:
+                if listed and not season.get('episodes'):
+                    targets += [e for (sn, _), e in library.items() if sn == season.get('number')]
+                for ep in season.get('episodes') or []:
+                    if ep.get('watched_at') or listed:
+                        e = library.get((season.get('number'), ep.get('number')))
+                        if e is not None:
+                            targets.append(e)
+            for e in targets:
+                if (e.get('playcount') or 0) == 0 and e['episodeid'] not in scrobbled:
+                    scrobbled.add(e['episodeid'])
+                    partial_scrobbled.add(show_rk)
+                    out.append(('scrobble', e['episodeid'], None))
+                    stats['episodes'] += 1
+        rating = kodimap._rating(row.get('user_rating'))
+        if rating and not record.get('userrating') and show_rk not in rated:
+            rated.add(show_rk)
+            out.append(('rate', show_rk, (rating, to_epoch(row.get('user_rated_at')))))
+            stats['ratings'] += 1
     return out
 
 
