@@ -25,7 +25,7 @@ PLEX_TV = 'https://plex.tv'
 CLIENTS = 'https://clients.plex.tv'
 LINK_PAGE = 'https://plex.tv/link'
 LIBRARY = 'com.plexapp.plugins.library'
-PAGE = 200                 # rows per page; halved (down to MIN_PAGE) when a page times out
+PAGE = 500                 # rows per page; halved (down to MIN_PAGE) when a page times out
 MIN_PAGE = 25
 PACE = 0.5                 # seconds between two requests to the same server
 TIMEOUT = 20
@@ -36,6 +36,24 @@ NONE_CHOSEN = 'Choose Plex servers and libraries in the settings first (Accounts
 
 
 _conn_lock = threading.Lock()
+_global_lock = threading.Lock()
+_no_global = set()
+
+
+def global_blocked(server_id):
+    with _global_lock:
+        return bool(server_id and server_id in _no_global)
+
+
+def mark_no_global(server_id):
+    if server_id:
+        with _global_lock:
+            _no_global.add(server_id)
+
+
+def clear_global_cache():
+    with _global_lock:
+        _no_global.clear()
 
 
 class ServerDown(Exception):
@@ -397,6 +415,77 @@ class Server:
                         ctx.note(text)
             if not rows or (total is not None and start >= total) or (total is None and len(rows) < size):
                 return
+
+    def global_pages(self, params, allowed_keys, label=None, base=None, span=0):
+        """Read GET /library/all in pages, keeping rows in allowed_keys.
+        Returns None when the server refuses or lacks /library/all so callers can fall back to sections."""
+        if global_blocked(self.id):
+            return None
+        start, size, page_no, out = 0, PAGE, 0, []
+        ctx = net.sync_ctx()
+        prefix = 'Plex ({} / {})'.format(self.name, label) if label else 'Plex ({})'.format(self.name)
+        while True:
+            net.check_cancel()
+            res = self.call('GET', '/library/all', params, start, size)
+            if res.network_error or (res.status or 0) >= 500:  # slow or struggling: a smaller page, once
+                size = max(MIN_PAGE, size // 2)
+                res = self.call('GET', '/library/all', params, start, size)
+            if not res.ok:
+                if not res.network_error and start == 0 and (res.status or 0) < 500:
+                    mark_no_global(self.id)
+                    log.debug('plex {}: /library/all unavailable (HTTP {}), using chosen libraries'.format(
+                        self.name, res.status))
+                    return None
+                raise ServerDown('{}: {}'.format(self.name, 'no answer' if res.network_error else 'HTTP {}'.format(res.status)))
+            mc = res.body.get('MediaContainer') or {}
+            rows = mc.get('Metadata') or mc.get('Directory') or []
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                sec = row.get('librarySectionID')
+                if sec is None or str(sec) in allowed_keys:
+                    out.append(row)
+            start += len(rows)
+            page_no += 1
+            total = _int(res.headers.get('x-plex-container-total-size'))
+            if total is None:
+                total = _int(mc.get('totalSize'))
+            if ctx is not None and (rows or total):
+                if total:
+                    pages_total = max(page_no, -(-total // max(1, size)))
+                    suffix = ' (page {}/{})'.format(page_no, pages_total) if pages_total > 1 else ''
+                    text = '{}: {:,} / {:,} items{}'.format(prefix, min(start, total), total, suffix)
+                    if base is not None and span > 0:
+                        ctx.update(base + int(span * min(1.0, start / float(total))), text)
+                    else:
+                        ctx.note(text)
+                else:
+                    text = '{}: {:,} items (page {})'.format(prefix, start, page_no)
+                    if base is not None:
+                        ctx.update(base, text)
+                    else:
+                        ctx.note(text)
+            if not rows or (total is not None and start >= total) or (total is None and len(rows) < size):
+                return out
+
+    def metadata(self, keys, params=None, batch=50):
+        """Fetch GET /library/metadata/{id1,id2,...} in batches.
+        Returns None when the server rejects the batch request so callers can fall back cleanly."""
+        unique = list(dict.fromkeys(str(k) for k in keys if k is not None and str(k)))
+        if not unique:
+            return []
+        out = []
+        for i in range(0, len(unique), batch):
+            net.check_cancel()
+            chunk = unique[i:i + batch]
+            res = self.call('GET', '/library/metadata/' + ','.join(chunk), params)
+            if res.network_error:
+                raise ServerDown('{}: no answer'.format(self.name))
+            if not res.ok:
+                return None
+            rows = (res.body.get('MediaContainer') or {}).get('Metadata') or []
+            out.extend(r for r in rows if isinstance(r, dict))
+        return out
 
     def sections(self, cancel=None, on_status=None):
         """Movie and show libraries -> [{'key','title','type'}]. Raises ServerDown."""

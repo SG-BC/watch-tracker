@@ -20,13 +20,13 @@ MAX_WORKERS = 6
 _cache_lock = threading.Lock()
 _cache = {}
 _inflight = {}
-_no_global = set()
+_no_global = plexapi._no_global
 
 
 def clear_cache():
     with _cache_lock:
         _cache.clear()
-        _no_global.clear()
+    plexapi.clear_global_cache()
 
 
 def watched_mark():
@@ -54,34 +54,7 @@ def accepts(ref):
 def _global_rows(server, params, allowed_keys):
     """Query server-wide /library/all and keep items belonging to allowed_keys.
     Returns None when the server refuses or lacks /library/all so the caller can fall back to sections."""
-    start, size, out = 0, plexapi.PAGE, []
-    while True:
-        net.check_cancel()
-        res = server.call('GET', '/library/all', params, start, size)
-        if not res.ok:
-            if res.network_error:
-                raise plexapi.ServerDown('{}: no answer'.format(server.name))
-            if start == 0:
-                if server.id:
-                    _no_global.add(server.id)
-                log.debug('plex {}: /library/all unavailable ({}), using chosen libraries'.format(
-                    server.name, 'HTTP {}'.format(res.status)))
-                return None
-            raise plexapi.ServerDown('{}: HTTP {}'.format(server.name, res.status))
-        mc = res.body.get('MediaContainer') or {}
-        rows = mc.get('Metadata') or mc.get('Directory') or []
-        for row in rows:
-            if not isinstance(row, dict):
-                continue
-            sec = row.get('librarySectionID')
-            if sec is None or str(sec) in allowed_keys:
-                out.append(row)
-        start += len(rows)
-        total = plexapi._int(res.headers.get('x-plex-container-total-size'))
-        if total is None:
-            total = plexapi._int(mc.get('totalSize'))
-        if not rows or (total is not None and start >= total) or (total is None and len(rows) < size):
-            return out
+    return server.global_pages(params, allowed_keys)
 
 
 def _match_rows(server, kind, rows, query_item, target_ep=None):
@@ -129,7 +102,7 @@ def find_all(server, libraries, entry):
         if entry.get('kind') == 'episode' and entry.get('season') is not None and entry.get('episode') is not None
         else None
     )
-    if len(matching) > 1 and server.id not in _no_global:
+    if len(matching) > 1 and not plexapi.global_blocked(server.id):
         allowed = {str(c['key']) for c in matching}
         global_ok = True
         if base.get('title'):
