@@ -179,6 +179,7 @@ def read_library(server, libraries, history_since=None, history=False, ratings_o
     total_stages = len(stages) + (1 if (history and not ratings_only) else 0)
     per = (span / float(max(1, total_stages))) if (base is not None and span > 0) else 0
 
+    watched_movie_rows, watched_ep_rows = [], []
     for i, (stage, _) in enumerate(stages):
         net.check_cancel()
         s_base = int(base + per * i) if base is not None else None
@@ -187,7 +188,8 @@ def read_library(server, libraries, history_since=None, history=False, ratings_o
             params = {'type': 1, 'includeGuids': 1, 'unwatched': 0, 'excludeElements': exclude}
             if since_epoch:
                 params['lastViewedAt>>'] = since_epoch - 1
-            lib.add_movies(_query_sections(server, movie_libs, 'movie', params, 'Movies', base=s_base, span=s_span))
+            watched_movie_rows = _query_sections(server, movie_libs, 'movie', params, 'Movies', base=s_base, span=s_span)
+            lib.add_movies(watched_movie_rows)
         elif stage == 'movies_rated':
             params = {'type': 1, 'includeGuids': 1, 'userRating>': 1, 'excludeElements': exclude}
             lib.add_movies(_query_sections(server, movie_libs, 'movie', params, 'Movies', suffix=' - ratings',
@@ -196,8 +198,9 @@ def read_library(server, libraries, history_since=None, history=False, ratings_o
             params = {'type': 4, 'unwatched': 0, 'excludeElements': exclude}
             if since_epoch:
                 params['lastViewedAt>>'] = since_epoch - 1
-            lib.add_episodes(_query_sections(server, show_libs, 'show', params, 'TV - episodes', suffix=' - episodes',
-                                             base=s_base, span=s_span))
+            watched_ep_rows = _query_sections(server, show_libs, 'show', params, 'TV - episodes', suffix=' - episodes',
+                                              base=s_base, span=s_span)
+            lib.add_episodes(watched_ep_rows)
         elif stage == 'shows_rated':
             params = {'type': 2, 'includeGuids': 1, 'userRating>': 1, 'excludeElements': exclude}
             lib.add_shows(_query_sections(server, show_libs, 'show', params, 'TV', suffix=' - ratings',
@@ -216,16 +219,16 @@ def read_library(server, libraries, history_since=None, history=False, ratings_o
                                               {'type': 2, 'includeGuids': 1, 'excludeElements': exclude}, 'TV'))
 
     if history and not ratings_only:
-        watched_movies = [m for m in lib.movies if m['playcount'] > 0]
-        watched_eps = [e for e in lib.episodes if e['playcount'] > 0]
-        if any(m.get('section') is None for m in watched_movies):
+        if any(r.get('librarySectionID') is None for r in watched_movie_rows if isinstance(r, dict)):
             watched_movie_secs = {str(c['key']) for c in movie_libs}
         else:
-            watched_movie_secs = {m['section'] for m in watched_movies}
-        if any(e.get('section') is None for e in watched_eps):
+            watched_movie_secs = {str(r['librarySectionID']) for r in watched_movie_rows
+                                  if isinstance(r, dict) and r.get('librarySectionID') is not None}
+        if any(r.get('librarySectionID') is None for r in watched_ep_rows if isinstance(r, dict)):
             watched_show_secs = {str(c['key']) for c in show_libs}
         else:
-            watched_show_secs = {e['section'] for e in watched_eps}
+            watched_show_secs = {str(r['librarySectionID']) for r in watched_ep_rows
+                                 if isinstance(r, dict) and r.get('librarySectionID') is not None}
         hist_libs = [c for c in libraries
                      if (c.get('type') == 'movie' and str(c['key']) in watched_movie_secs)
                      or (c.get('type') == 'show' and str(c['key']) in watched_show_secs)]
